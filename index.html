@@ -3719,7 +3719,9 @@ minBtn.addEventListener("click", () => setSideMin(!document.body.classList.conta
 }
 const total = D.layers.reduce((n, l) => n + l.count, 0);
 const fetchedAt = D.layers.map((l) => l.fetched).filter(Boolean).sort().pop();
-$("#meta").innerHTML = `${total.toLocaleString()} items · data fetched ${esc(fetchedAt ? fmtDate(localDay(fetchedAt)) : "?")}`;
+$("#meta").innerHTML = `${total.toLocaleString()} items · data fetched ${esc(fetchedAt ? fmtDate(localDay(fetchedAt)) : "?")} · <a href="privacy.html" id="aboutLink">About &amp; privacy</a>`;
+// The notice's "Back to the map" returns to the map as it is now (filters, open item): its address, kept for this tab.
+$("#aboutLink")?.addEventListener("click", () => { try { sessionStorage.setItem("mapSearch", location.search + location.hash); } catch {} });
 
 // Parish from the URL (only one of the menu's parishes).
 const urlParish = URL_IN.get("parish");
