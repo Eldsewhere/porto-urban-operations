@@ -253,6 +253,23 @@
     background: var(--c); color: #fff; font: 700 8.5px/13px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.2px #fff; }
   /* use type: a pictogram instead of letters */
   .ic-badge.ic-glyph { display: inline-flex; align-items: center; justify-content: center; }
+  /* The popup's "Legend": the marker as on the map, then each part, laid out in a list. */
+  .symkey { margin: 2px 0 6px; font-size: 12px; }
+  .symkey summary { cursor: pointer; color: var(--muted); display: flex; align-items: center; gap: 6px; min-height: 28px; list-style: none; }
+  .symkey summary::-webkit-details-marker { display: none; }
+  .symkey summary::before { content: "\25B8"; font-size: 11px; width: 10px; } /* ▸ folded, ▾ open: the arrow display:flex hides */
+  .symkey[open] summary::before { content: "\25BE"; }
+  .symkey .sym { position: relative; display: inline-block; width: 24px; height: 24px; flex: none; }
+  .symkey ul { margin: 2px 0 0; padding: 0; list-style: none; }
+  .symkey li { display: flex; align-items: center; gap: 10px; margin: 5px 0; color: var(--text2); }
+  .symkey summary .k { display: inline-flex; align-items: center; position: relative; }
+  .symkey summary .k > .ic-badge, .symkey summary .k > .ic-out, .symkey summary .k > .age { position: static; transform: none; }
+  .symkey summary .k > .fl-sub { min-width: 13px; height: 13px; padding: 0 2px; box-sizing: border-box; border-radius: 7px; background: var(--c);
+    color: #fff; font: 700 8.5px/13px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.2px #fff; }
+  .symkey li .k { flex: none; min-width: 34px; display: inline-flex; justify-content: center; align-items: center; position: relative; white-space: nowrap; }
+  .symkey li .k > .ic-badge, .symkey li .k > .ic-out, .symkey li .k > .fl-sub, .symkey li .k > .age { position: static; transform: none; }
+  .symkey li .k > .fl-sub { min-width: 13px; height: 13px; padding: 0 2px; box-sizing: border-box; border-radius: 7px; background: var(--c);
+    color: #fff; font: 700 8.5px/13px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.2px #fff; }
   .ic-badge.ic-glyph svg { width: 13px; height: 13px; }
   .pbadge .ic-badge.ic-glyph { min-width: 20px; height: 18px; border-radius: 9px; }
   .bmew .ic-badge.ic-glyph { min-width: 15px; height: 15px; border-radius: 8px; }
@@ -626,7 +643,12 @@ function codesFor(layer) {
   return m;
 }
 const icBadgeColor = (layer, v) => (layer === GOPORTO ? gpColor(v) : layerColor(layer));
-const badge = (layer, v) => { const c = BADGE_NONE.has(v) ? null : codesFor(layer).get(v); return c ? `<b class="ic-badge" style="--c:${icBadgeColor(layer, v)}">${esc(c)}</b>` : ""; };
+// A badge's meaning, as its hover text; the popup's "Legend" lists them.
+const BADGE_LABEL = { estado: "Status", entidade: "Body", fase: "Stage", tema: "Kind", motivo: "Reason", projeto: "Project",
+  pedido_tipo: "Request", tipologia: "Type", origem: "Seller", demolicao: "Demolition for", requerente: "Requested by",
+  desc_tipo_uso: "Use", especif_tipo_de_trabalho: "Work" };
+const bt = (label, v) => (v == null || v === "" ? "" : ` title="${esc(label ? `${label}: ${tr(v)}` : String(tr(v)))}"`);
+const badge = (layer, v) => { const c = BADGE_NONE.has(v) ? null : codesFor(layer).get(v); return c ? `<b class="ic-badge"${bt(BADGE_LABEL[BADGE_FIELD[layer]], v)} style="--c:${icBadgeColor(layer, v)}">${esc(c)}</b>` : ""; };
 const pBadge = (layer, p) => badge(layer, p?.[BADGE_FIELD[layer]]);
 // Use types, operations and planning-decision kinds: one simple pictogram each (24-unit grid), the same
 // on the map badges and beside the filter checkboxes. Only the hotels' checkboxes (TUR_PATHS) are detailed.
@@ -678,20 +700,20 @@ const PAR_KIND_PATHS = {
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
 const useSvg = (v) => badgeSvg(USE_PATHS[v]);
-const useBadge = (layer, v) => USE_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(layer)}">${badgeSvg(USE_PATHS[v])}</b>` : badge(layer, v);
+const useBadge = (layer, v) => USE_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Use", v)} style="--c:${layerColor(layer)}">${badgeSvg(USE_PATHS[v])}</b>` : badge(layer, v);
 // Building permits and operations in progress: the operation, a badge of its own beside the use type's (slate outline).
 const OPER_CODES = { "Obras de Construção Nova": "NB", "Obras de Construção": "NB", "Obras de Alteração/Ampliação": "AE", "Obras de Alteração": "A",
   "Obras de Ampliação": "E", "Obras de Reconstrução": "R", "Obras de Demolição": "D", "Conclusão de Obras Inacabadas": "CU",
   "Operação de Loteamento": "Lt", "Obras de Urbanização": "U", "Operação de Loteamento e Obras Urbanização": "LU", "Utilização (Alteração)": "UC" };
 const OPER_COLOR = "#334155";
 // A planning decision marker's kind of request: its pictogram, else the letter code.
-const parKindBadge = (v) => PAR_KIND_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(PARECERES)}">${badgeSvg(PAR_KIND_PATHS[v])}</b>` : badge(PARECERES, v);
+const parKindBadge = (v) => PAR_KIND_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Request", v)} style="--c:${layerColor(PARECERES)}">${badgeSvg(PAR_KIND_PATHS[v])}</b>` : badge(PARECERES, v);
 const glyphSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 const operSvg = (v) => badgeSvg(OPER_PATHS[v]);
 // The operation's badge on the map: its pictogram (as in the Operation type filter), else the letter code.
 // A building permit's floors above ground: a small number on the operation badge's corner (sub), in the layer's colour.
-const operBadge = (v, sub = "") => OPER_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${OPER_COLOR}">${badgeSvg(OPER_PATHS[v])}${sub}</b>`
-  : OPER_CODES[v] ? `<b class="ic-badge" style="--c:${OPER_COLOR}">${OPER_CODES[v]}${sub}</b>` : sub ? `<b class="ic-badge" style="--c:${OPER_COLOR}">${sub}</b>` : "";
+const operBadge = (v, sub = "") => OPER_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Operation", v)} style="--c:${OPER_COLOR}">${badgeSvg(OPER_PATHS[v])}${sub}</b>`
+  : OPER_CODES[v] ? `<b class="ic-badge"${bt("Operation", v)} style="--c:${OPER_COLOR}">${OPER_CODES[v]}${sub}</b>` : sub ? `<b class="ic-badge" style="--c:${OPER_COLOR}">${sub}</b>` : "";
 // Placed at a place the title names (OpenStreetMap), not a street: dashed ring, as estimated positions.
 // BASE status colours: contract signed in the layer's brown; tender published in amber (striped), faded
 // once its deadline for bids ("Prazo para propostas", dd-mm-yyyy) has passed with no contract yet.
@@ -721,7 +743,7 @@ const STCP_PATHS = {
   "Definitiva": '<path d="M7 9a3 3 0 1 0 0 6c3 0 7-6 10-6a3 3 0 1 1 0 6c-3 0-7-6-10-6z"/>', // for good
   "Outro": PAR_KIND_PATHS["Other"],
 };
-const stcpBadge = (v) => STCP_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(STCP)}">${badgeSvg(STCP_PATHS[v])}</b>` : badge(STCP, v);
+const stcpBadge = (v) => STCP_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Reason", v)} style="--c:${layerColor(STCP)}">${badgeSvg(STCP_PATHS[v])}</b>` : badge(STCP, v);
 const stcpIcon = (p) => L.divIcon({ className: `bmew${p.vigencia === "Terminada" ? " closed" : ""}${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(STCP)}">${BUS_SVG}${stcpBadge(p.motivo)}</span>` });
@@ -743,7 +765,7 @@ const BME_PATHS = {
   "PIP favorável": '<path d="M7 11v10H3V11zM7 11l4-8a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.3l-1.4 7A2 2 0 0 1 17.6 21H7"/>', // a thumb up
   "Em funcionamento": '<path d="M12 3v8M7 6a7.5 7.5 0 1 0 10 0"/>', // power: in operation
 };
-const bmeBadge = (v) => BME_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(BME)}">${badgeSvg(BME_PATHS[v])}</b>` : badge(BME, v);
+const bmeBadge = (v) => BME_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Stage", v)} style="--c:${layerColor(BME)}">${badgeSvg(BME_PATHS[v])}</b>` : badge(BME, v);
 const bmeIcon = (p) => L.divIcon({ className: `bmew${p.prazo_fim && !bmeOpen(p) ? " closed" : ""}${p.local === "rua" || p.local === "lugar" || p.local === "bairro" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(BME)}">${isMention(p) ? SAID_SVG : NOTICE_SVG}${bmeBadge(p.fase)}</span>` });
@@ -761,7 +783,7 @@ const DR_PATHS = {
   "Reabilitação urbana (ARU/ORU)": '<path d="M4 4h13v5H4zM17 6.5h3v5h-8v3M11 14.5h2V21h-2z"/>', // a paint roller
   "Unidade de execução": '<path d="M4 4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4M4 7V4"/>', // a dashed boundary
 };
-const drBadge = (v) => DR_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(DR)}">${badgeSvg(DR_PATHS[v])}</b>` : badge(DR, v);
+const drBadge = (v) => DR_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Kind", v)} style="--c:${layerColor(DR)}">${badgeSvg(DR_PATHS[v])}</b>` : badge(DR, v);
 const drIcon = (p) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" || p.local === "bairro" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(DR)}">${SEAL_SVG}${drBadge(p.tema)}</span>` });
@@ -774,7 +796,7 @@ const PAR_DOT = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="tr
 const PAR_GOOD = ["Granted", "Architecture approved", "Endorsed"], PAR_BAD = ["Refused", "Closed"];
 const parGlyph = (t) => (PAR_BAD.includes(t) ? PAR_CROSS : PAR_GOOD.includes(t) ? PAR_TICK : PAR_DOT);
 // The same as a small mark on another layer's marker (good: true, false, or null for none).
-const outMark = (good) => (good == null ? "" : `<b class="ic-out" style="--c:${good ? "#15803d" : "#b91c1c"}">${good ? PAR_TICK : PAR_CROSS}</b>`);
+const outMark = (good) => (good == null ? "" : `<b class="ic-out" title="${good ? "Positive: granted, approved or certified" : "Refused, closed or lapsed"}" style="--c:${good ? "#15803d" : "#b91c1c"}">${good ? PAR_TICK : PAR_CROSS}</b>`);
 const parOut = (t) => outMark(PAR_GOOD.includes(t) ? true : PAR_BAD.includes(t) ? false : null);
 const parIcon = (p) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
@@ -793,7 +815,7 @@ const SPEECH_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden=
 // Parish assemblies: the speech bubble on the Juntas' orange disc, the parish's letters in a badge at its
 // bottom right corner.
 const JF_LETTERS = { jfcassembleia: "C", jfbassembleia: "B", jflassembleia: "LM", jfpassembleia: "P", jfchassembleia: "CH" };
-const jfBadge = (layer) => (JF_LETTERS[layer] ? `<b class="ic-badge" style="--c:${layerColor(layer)}">${JF_LETTERS[layer]}</b>` : "");
+const jfBadge = (layer) => (JF_LETTERS[layer] ? `<b class="ic-badge"${bt("Parish assembly", LAYERS[layer]?.title)} style="--c:${layerColor(layer)}">${JF_LETTERS[layer]}</b>` : "");
 const jfaIcon = (p, layer = JFA) => L.divIcon({ className: `bmew${p.local === "porta" ? "" : " est"}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(layer)}">${SPEECH_SVG}${jfBadge(layer)}</span>` });
@@ -815,7 +837,7 @@ const TUR_BADGE_PATHS = {
   "Apartamentos turísticos": USE_PATHS["Habitação Multifamiliar"], "Pousada": '<path d="M5 21V8h3V5h2v3h4V5h2v3h3v13z"/>',
   "Turismo de habitação": '<path d="M3 9l9-5 9 5M5 9v10M9 9v10M15 9v10M19 9v10M3 21h18"/>',
 };
-const turBadge = (v) => TUR_BADGE_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(TURISMO)}">${badgeSvg(TUR_BADGE_PATHS[v])}</b>` : badge(TURISMO, v);
+const turBadge = (v) => TUR_BADGE_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Type", v)} style="--c:${layerColor(TURISMO)}">${badgeSvg(TUR_BADGE_PATHS[v])}</b>` : badge(TURISMO, v);
 const turismoIcon = (p) => L.divIcon({ className: `bmew${p.fase === "Em funcionamento" ? " closed" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(TURISMO)}">${BED_SVG}${turBadge(p.tipologia)}</span>` });
@@ -837,7 +859,7 @@ const PARTICIPA_TYPE_PATHS = {
   "Licenciamento Único de Ambiente": '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>', // a licence
   "Outro": PAR_KIND_PATHS["Other"],
 };
-const participaBadge = (v) => PARTICIPA_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(PARTICIPA)}">${badgeSvg(PARTICIPA_PATHS[v])}</b>` : badge(PARTICIPA, v);
+const participaBadge = (v) => PARTICIPA_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Status", v)} style="--c:${layerColor(PARTICIPA)}">${badgeSvg(PARTICIPA_PATHS[v])}</b>` : badge(PARTICIPA, v);
 const participaIcon = (p) => L.divIcon({ className: `bmew${p.estado === "Encerrada" ? " closed" : ""}${p.local === "porta" ? "" : " est"}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(PARTICIPA)}">${MEGA_SVG}${participaBadge(p.estado)}</span>` });
@@ -867,7 +889,7 @@ const LEILAO_DEAL_PATHS = {
   "Arrendamento": USE_PATHS["Alojamento Local"], // a key
   "Concessão": '<path d="M6 3h9l4 4v14H6zM9 17c1.5-2 3-2 3 0s2 1 4-1"/>', // a signed contract
 };
-const leilaoBadge = (v) => LEILAO_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(LEILOES)}">${badgeSvg(LEILAO_PATHS[v])}</b>` : badge(LEILOES, v);
+const leilaoBadge = (v) => LEILAO_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Seller", v)} style="--c:${layerColor(LEILOES)}">${badgeSvg(LEILAO_PATHS[v])}</b>` : badge(LEILOES, v);
 const leilaoIcon = (p) => L.divIcon({ className: `bmew${leilaoOpen(p) ? "" : " closed"}${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(LEILOES)}">${GAVEL_SVG}${leilaoBadge(p.origem)}</span>` });
@@ -884,7 +906,7 @@ const DEMO_PATHS = {
   "Demolição": OPER_PATHS["Obras de Demolição"], // a hammer: demolition only
   "Outra obra": PAR_KIND_PATHS["Other"], // …
 };
-const demoBadge = (v) => DEMO_PATHS[v] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(DEMOLICOES)}">${badgeSvg(DEMO_PATHS[v])}</b>` : badge(DEMOLICOES, v);
+const demoBadge = (v) => DEMO_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Demolition for", v)} style="--c:${layerColor(DEMOLICOES)}">${badgeSvg(DEMO_PATHS[v])}</b>` : badge(DEMOLICOES, v);
 const demoIcon = (p) => L.divIcon({ className: `bmew${p.decisao_tipo === "Refused" || p.decisao_tipo === "Closed" ? " closed" : ""}${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(DEMOLICOES)}">${DEMO_SVG}${demoBadge(p.demolicao)}${parOut(p.decisao_tipo)}</span>` });
@@ -921,7 +943,7 @@ const DESAF_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="
   + '<path d="M11 12h10M17.5 8.5L21 12l-3.5 3.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const desafIcon = (p) => L.divIcon({ className: `bmew${p.prazo_fim && !bmeOpen(p) ? " closed" : ""}${p.local === "rua" || p.local === "lugar" || p.local === "bairro" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background:${layerColor(DESAF)}">${DESAF_SVG}${BME_PATHS[p.fase] ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(DESAF)}">${badgeSvg(BME_PATHS[p.fase])}</b>` : ""}</span>` });
+  html: `<span style="background:${layerColor(DESAF)}">${DESAF_SVG}${BME_PATHS[p.fase] ? `<b class="ic-badge ic-glyph"${bt("Stage", p.fase)} style="--c:${layerColor(DESAF)}">${badgeSvg(BME_PATHS[p.fase])}</b>` : ""}</span>` });
 // Land given to the city: a plot, half of it (the part handed over) filled, on the layer's emerald
 // disc; faded when the latest decision refused or closed the request; dashed ring when placed by street.
 const PLOT_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'
@@ -950,7 +972,7 @@ const cedRequest = (p) => p.pedido_tipo || (p.via_cedencia === "Doação" ? "Don
 const cedRequestPath = (v) => PAR_KIND_PATHS[v] || (v === "Donation" ? CED_KIND_PATHS["Doação"] : v === "Swap" ? CED_KIND_PATHS["Permuta"] : null);
 const cedenciaIcon = (p) => L.divIcon({ className: `bmew${p.estado_cedencia === "Recusada ou caducada" ? " closed" : ""}${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background:${layerColor(CEDENCIAS)}">${PLOT_SVG}${cedRequestPath(cedRequest(p)) ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(cedRequestPath(cedRequest(p)))}</b>` : ""}${outMark(p.estado_cedencia === "Certificada" || p.estado_cedencia === "Aprovada pela Câmara" ? true : p.estado_cedencia === "Recusada ou caducada" ? false : null)}</span>` });
+  html: `<span style="background:${layerColor(CEDENCIAS)}">${PLOT_SVG}${cedRequestPath(cedRequest(p)) ? `<b class="ic-badge ic-glyph"${bt("Request", cedRequest(p))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(cedRequestPath(cedRequest(p)))}</b>` : ""}${outMark(p.estado_cedencia === "Certificada" || p.estado_cedencia === "Aprovada pela Câmara" ? true : p.estado_cedencia === "Recusada ou caducada" ? false : null)}</span>` });
 // PIPs (prior information requests): an "i" on the layer's purple disc.
 const INFO_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
   + '<circle cx="12" cy="5" r="2.6" fill="#fff"/><path d="M9 10h4.5v8.5H16V21H8v-2.5h2.5v-6H9z" fill="#fff"/></svg>';
@@ -2134,6 +2156,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     <button type="button" class="share" data-url="${esc(url)}" title="Copy the link to this item">Share</button></div>`;
   return `<div class="pop" data-key="${esc(key)}"><h3>${esc(labelOf(p, id))}</h3>${acts}
     <div class="lt"><span class="sw" style="display:inline-block;background:${l ? featColor(layerName, p) : "#999"}"></span> ${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div>
+    ${symbolKey(layerName, id, p)}
     ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${hz}${extra}${ageLine(p, layerName)}${detailsHtml(x)}${nearbyHtml(layerName, id)}<table>${rows}</table></div>`;
 }
 
@@ -3434,16 +3457,70 @@ function updateWorkLabels() {
   for (const e of entries) {
     const pl = e.layer.name;
     if ((pl !== "obras_emcurso" && pl !== "oper_curso" && pl !== PIP && pl !== "Estud_proj" && pl !== CEDENCIAS) || !groups[pl].hasLayer(e.lf) || !view.contains(e.center)) continue; // a PIP in a group: none
-    const p = e.f.properties || {}, fl = p.pisos_acima_csol; // floors: building permits only
-    const fp = pl === CEDENCIAS && CED_PURPOSE_PATHS[cedPurpose(p.finalidade)]; // land entering the public domain: what it is for, when said
-    if (pl === CEDENCIAS && (!p.pedido_tipo || !fp)) continue;
-    const html = pl === CEDENCIAS ? `<b class="ic-badge ic-glyph" style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(fp)}</b>`
-      : pl === "Estud_proj" ? badge(pl, p.especif_tipo_de_trabalho) // studies and projects: the work subtype
-      : operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso);
+    const p = e.f.properties || {};
+    const html = workBadges(pl, p);
     if (!html) continue;
     L.marker(e.center, { interactive: false, keyboard: false, pane: "badges", icon: L.divIcon({ className: `pbadge${pl === PIP || pl === CEDENCIAS ? " below" : ""}`, iconSize: [0, 0], html: `<span>${html}</span>` }) }).addTo(workLabelLayer);
     if (++n >= PBADGE_MAX) break;
   }
+}
+/** The badges an outline (or a PIP, a land handover) shows from zoom PBADGE_ZOOM: also in the popup's "Legend". */
+function workBadges(pl, p) {
+  if (pl === CEDENCIAS) { const fp = CED_PURPOSE_PATHS[cedPurpose(p.finalidade)]; return p.pedido_tipo && fp ? `<b class="ic-badge ic-glyph"${bt("For", cedPurpose(p.finalidade))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(fp)}</b>` : ""; }
+  if (pl === "Estud_proj") return badge(pl, p.especif_tipo_de_trabalho); // studies and projects: the work subtype
+  if (pl !== "obras_emcurso" && pl !== "oper_curso" && pl !== PIP) return "";
+  const fl = p.pisos_acima_csol; // floors: building permits only
+  return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso);
+}
+// The popup's "Legend": the item's marker (an outline's colour and badges) and what each part means:
+// the pictogram, each badge (from its hover text, so it always matches the map), faded / striped /
+// dashed, and the age badge.
+const FADED = { [TURISMO]: "Lighter: already open, with its licence", [BASE]: "Faded: bids closed, no contract yet",
+  [LEILOES]: "Faded: no longer taking bids (over, postponed or cancelled)", [STCP]: "Faded: over", [METRO]: "Faded: over",
+  [BME]: "Faded: the period to object or take part is over", [DESAF]: "Faded: the period to object or take part is over",
+  [PARTICIPA]: "Faded: the consultation is closed" };
+function glyphMeaning(layerName, p, title) {
+  if (layerName === PARECERES) return `Pictogram: the decision, ${tr(p.decisao_tipo || "")} (tick: positive; cross: refused or closed; dot: other)`;
+  if (layerName === BME && isMention(p)) return "Speech bubble: named in a meeting's minutes";
+  if (layerName === GOPORTO) return `Shovel: ${title}; its colour, the status (${tr(p.estado || "")})`;
+  if (layerName === BASE) return `Signed contract: ${title}; its colour, the status (${tr(p.situacao || "")})`;
+  return `Pictogram: ${title}`;
+}
+function symbolKey(layerName, id, p) {
+  const e = byKey.get(`${layerName}:${id}`), f = e?.f;
+  if (!f || !p) return "";
+  const title = LAYERS[layerName]?.title || layerName;
+  const dom = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d; };
+  // Each badge alone (a badge holding the floors badge is shown without it: the floors get their own line).
+  const marks = (html) => [...dom(html).querySelectorAll(".ic-badge[title], .ic-out[title], .fl-sub[title]")]
+    .map((el) => { const c = el.cloneNode(true); c.querySelectorAll(".fl-sub").forEach((x) => x.remove()); return c; });
+  const rows = [];
+  let sym;
+  if (f.geometry?.type === "Point") {
+    const ic = markerFor({ name: layerName }, f, [0, 0]).options?.icon?.options;
+    if (!ic?.html) return "";
+    const cls = ic.className || "";
+    sym = `<span class="sym ${esc(cls)}">${ic.html}</span>`;
+    const bare = dom(ic.html); bare.querySelectorAll(".ic-badge, .ic-out").forEach((x) => x.remove());
+    rows.push([`<span class="sym ${esc(cls.replace(/\b(closed|est|tender)\b/g, ""))}">${bare.innerHTML}</span>`, glyphMeaning(layerName, p, title)]);
+    for (const el of marks(ic.html)) rows.push([el.outerHTML, el.title]);
+    if (/\bclosed\b/.test(cls)) rows.push(["", FADED[layerName] || "Faded: refused, closed, lapsed or over"]);
+    if (/\btender\b/.test(cls)) rows.push(["", "Striped: a tender, no contract signed yet"]);
+    if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated (the street, area or bairro it names, not the exact place)"]);
+  } else {
+    sym = `<span class="sw" style="display:inline-block;background:${featColor(layerName, p)}"></span>`;
+    rows.push([sym, `Colour: ${title}`]);
+  }
+  // Badges on the outline (or under the marker) from zoom PBADGE_ZOOM; a traffic restriction's requester on its line.
+  const work = workBadges(layerName, p), line = isRestriction(layerName) ? badge(layerName, p.requerente) : "";
+  const extra = []; // badges besides the marker's own: also in the folded line, without their text
+  for (const el of marks(work)) { rows.push([el.outerHTML, `${el.title} (on the map from zoom ${PBADGE_ZOOM})`]); extra.push(el.outerHTML); }
+  for (const el of marks(line)) { rows.push([el.outerHTML, `${el.title} (on the line, from zoom ${WLABEL_ZOOM})`]); extra.push(el.outerHTML); }
+  // The start date's name is the traffic restrictions' ("restriction start"); STCP and Metro share the field.
+  const since = (layerName === STCP || layerName === METRO) && e.age?.field === "data_inicio" ? "it started" : DATE_NAMES[e.age?.field] || e.age?.field;
+  if (e.age) { const a = ageBadgeHtml(e.age, badgeColor(layerName, p)); rows.push([a, `Number: days since ${since} (${fmtDate(e.age.since)}); on the map with "badges" on, from zoom ${BADGE_ZOOM}`]); extra.push(a); }
+  if (!rows.length) return "";
+  return `<details class="symkey"><summary>Legend ${sym}${extra.map((h) => `<span class="k">${h}</span>`).join("")}</summary><ul>${rows.map(([k, t]) => `<li><span class="k">${k}</span><span>${esc(t)}</span></li>`).join("")}</ul></details>`;
 }
 function updateBadges() {
   updateWorkLabels();
