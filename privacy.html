@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About and privacy · Porto Urban Operations Watcher</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#161b22">
+<script>try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
+<style>
+  :root { color-scheme: dark; --bg: #161b22; --bg2: #1f2630; --line: #2d3540; --text: #e6e9ef; --muted: #9aa3b2; --accent: #6ea8fe; }
+  :root[data-theme="light"] { color-scheme: light; --bg: #ffffff; --bg2: #f6f7f9; --line: #e3e6eb; --text: #1d2330; --muted: #677085; --accent: #1d4ed8; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); font-size: 13px; }
+  a { color: var(--accent); }
+  ul { padding-left: 22px; }
+  li { margin: 3px 0; }
+  .back { display: inline-block; margin-bottom: 18px; font-size: 14px; }
+  .box { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="index.html" id="back">&larr; Back to the map</a>
+  <script>
+    // Back to the map as it was when you left it (filters, open item), kept for this tab by the map's link.
+    try { const q = sessionStorage.getItem("mapSearch"); if (q) document.getElementById("back").href = "index.html" + q; } catch {}
+  </script>
+  <h1>About and privacy</h1>
+  <p class="muted">Last updated 12 December 2026</p>
+
+  <p>Porto Urban Operations Watcher is an independent, non-commercial map of what is being planned and built in
+  Porto: building permits and works, the city's planning decisions and notices, public works and their contracts,
+  traffic restrictions, public consultations, hotels and short-term rentals, affordable housing, property auctions.
+  It brings together information that public bodies already publish, so that residents can follow changes in their
+  street and neighbourhood. It is not run by, or affiliated with, the Câmara Municipal do Porto or any of the sources
+  below. The information may be incomplete or out of date: the sources' own pages are the reference, and each item
+  links to them.</p>
+
+  <h2>Who runs it, and how to reach us</h2>
+  <p>The site is run by a private individual and published through GitHub
+  (<a href="https://github.com/Eldsewhere/porto-urban-operations">Eldsewhere/porto-urban-operations</a>).
+  For corrections, questions or any request about your personal data, open an issue on
+  <a href="https://github.com/Eldsewhere/porto-urban-operations/issues">GitHub</a>.
+  Issues are public: to ask about your own data, do not write personal details in them; say which item it is (its
+  "Direct link") and that you would like to be contacted privately.</p>
+
+  <h2>Where the information comes from</h2>
+  <ul>
+    <li><b>Câmara Municipal do Porto</b>: the urban operations map (<a href="https://websig.cm-porto.pt/en/map/pmou/">PMOU</a>),
+      the monthly summaries of planning decisions, the <a href="https://bme.cm-porto.pt/">Boletim Municipal</a>, notices,
+      public auctions, the <a href="https://transito.cm-porto.pt/">traffic platform</a>, the city's GIS layers (door numbers, plots).</li>
+    <li><b>Other public bodies</b>: <a href="https://diariodarepublica.pt/">Diário da República</a>,
+      <a href="https://www.base.gov.pt/">BASE</a> (public contracts), <a href="https://participa.pt/">participa.pt</a>,
+      <a href="https://dadosabertos.turismodeportugal.pt/">Turismo de Portugal</a> (hotels; Registo Nacional de Alojamento Local),
+      Património Cultural, GO Porto, Domus Social, Porto Vivo SRU, STCP, the parish councils (Juntas and Assembleias de Freguesia),
+      <a href="https://www.e-leiloes.pt/">e-leiloes.pt</a> (court-ordered sales).</li>
+    <li><b>OpenStreetMap</b> (places, bairros, construction sites, cycle lanes, outlines):
+      © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</li>
+    <li><b>Base map</b>: Esri; roads and works © OpenStreetMap contributors.</li>
+  </ul>
+  <p>The map shows facts (what, where, when, its status) and short official texts, with a link to each source. Text
+  written by other sites (descriptions, news) is not reproduced: only a headline and a link.</p>
+
+  <h2>Personal data on the map</h2>
+  <p>The sources are official publications, and some of them name people or describe a home. The map is
+  built to keep personal data to what its purpose needs:</p>
+  <ul>
+    <li><b>Names of private people are left out</b> and shown as "[name]": people who applied for a permit or a
+      planning decision, people named in notices, people quoted or mentioned in the minutes of public meetings, holders
+      of short-term rental licences, owners of property in court-ordered sales. Names of companies and public bodies stay, as do
+      contractors in public contracts, which the law requires to be published.</li>
+    <li><b>Quotes about people's circumstances are left out</b>: passages of minutes about health, age, family,
+      disability, poverty, eviction, debt, the police or crime.</li>
+    <li><b>Addresses</b> are shown because the map is about places: a planning request, a works licence or a
+      short-term rental licence is placed at its door number when the source gives one.</li>
+    <li>The names of the city's staff in its GIS records are not shown.</li>
+  </ul>
+  <p>The filtering is automatic and may miss something. If you find your name or anything about you that should not be
+  here, tell us (see above) and it will be removed.</p>
+  <p><b>Why</b>: informing the public about changes to the city is the legitimate interest pursued (GDPR, Art. 6(1)(f)),
+  using information the sources make public. <b>How long</b>: items stay while their source lists them; the "Changes"
+  tab keeps a record of what was added, changed or removed, which can be corrected on request. <b>Your rights</b>: you
+  may ask for access, correction or removal of data about you, or object to its use; you may also complain to the
+  Comissão Nacional de Proteção de Dados (<a href="https://www.cnpd.pt/">CNPD</a>).</p>
+
+  <h2>What happens when you use the site</h2>
+  <div class="box">
+    <ul>
+      <li><b>No account, no cookies, no analytics, no tracking.</b> The site does not collect anything about you.</li>
+      <li>Your browser keeps two settings on your device: the light or dark theme, and the width of the side panel.
+        While the tab is open it also keeps the map's address, so that "Back to the map" returns to where you were.
+        It keeps a copy of the page so it opens offline (you can install it as an app). Clearing the site's data in
+        your browser removes all of these.</li>
+      <li>"Find my location" (Near) uses your browser's location only on your device, to show what is near you. It is
+        not sent anywhere.</li>
+      <li>To show the map, your browser loads files from other services, which receive your IP address as with any
+        website: map tiles from Esri (<code>server.arcgisonline.com</code>) and OpenStreetMap
+        (<code>tile.openstreetmap.org</code>), and the Leaflet map library from <code>unpkg.com</code>. The site is
+        hosted on GitHub Pages (GitHub, Inc.). A "Street View" link opens Google Maps, and other links open the sources'
+        sites: their own privacy policies apply there.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>
