@@ -255,8 +255,7 @@
   .symkey summary::-webkit-details-marker { display: none; }
   .symkey summary::before { content: "\25B8"; font-size: 11px; width: 10px; } /* ▸ folded, ▾ open: the arrow display:flex hides */
   .symkey[open] summary::before { content: "\25BE"; }
-  .symkey .sym, .symhead .sym { position: relative; display: inline-block; width: 24px; height: 24px; flex: none; }
-  .symhead { display: flex; align-items: center; gap: 6px; }
+  .symkey .sym { position: relative; display: inline-block; width: 24px; height: 24px; flex: none; }
   .symkey ul { margin: 2px 0 0; padding: 0; list-style: none; }
   .symkey li { display: flex; align-items: center; gap: 10px; margin: 5px 0; color: var(--text2); }
   .symkey summary .k { display: inline-flex; align-items: center; position: relative; }
@@ -329,11 +328,21 @@
   .pop .det ul { margin: 4px 0 0; padding-left: 16px; }
   .pop .det li { margin-bottom: 4px; color: var(--text2); }
   /* direct link + share in popups */
-  .pop .acts { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; font-size: 12px; }
-  .pop .acts a { color: var(--accent); }
-  .pop .share { font: inherit; font-size: 12px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: inherit; cursor: pointer; }
-  .pop .share:hover { background: var(--bg2); }
-  .pop .share.done { border-color: var(--added); color: var(--added); }
+  /* The popup's actions: chips with an icon (Copy, Share where the system has a share menu, Street View). */
+  .pop-head { display: flex; align-items: center; gap: 10px; padding-right: 30px; margin-bottom: 8px; } /* room for the close button */
+  .pop-head .ph-ic { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; }
+  .pop-head .sym { position: relative; display: inline-block; width: 24px; height: 24px; transform: scale(1.2); }
+  .pop-head .ph-sw { width: 16px; height: 16px; border-radius: 4px; }
+  .pop-head .ph-txt { min-width: 0; }
+  .pop-head h3 { margin: 0; padding: 0; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+  .pop-head .ph-layer { margin-top: 1px; font-size: 12px; color: var(--muted); }
+  .pop .acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .pop .chip { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 11.5px; line-height: 1; padding: 5px 10px 5px 8px;
+    border: 0; border-radius: 999px; background: var(--hover); color: var(--text2); text-decoration: none; cursor: pointer; }
+  .pop .chip svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pop .chip:hover { color: var(--accent); }
+  .pop .chip[hidden] { display: none; }
+  .pop .share.done { color: var(--added); }
   /* grouped markers (same layer, same street): count badge; pager and back button in popups */
   .leaflet-marker-icon .cnt { position: absolute; top: -8px; right: -10px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px;
     background: var(--text); color: var(--bg); font: 700 10.5px/17px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 1.5px var(--bg), 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
@@ -1909,6 +1918,12 @@ function hasDoor(p, x) {
   return [x?.morada, p?.morada].some((s) => s && SV_STREET.test(s) && SV_DOOR.test(s));
 }
 const svUrl = (lat, lng, heading = null) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${(+lat).toFixed(6)},${(+lng).toFixed(6)}${heading == null ? "" : `&heading=${heading}`}`;
+// The popup's action chips' icons (stroked with the text colour).
+const ICON_SV = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.5"/><path d="M9 21v-6H7.5v-4.5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2V15H15v6"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+const ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
+// The system's share menu (phones, the installed app): only where the browser has one.
+const CAN_SHARE = typeof navigator.share === "function";
 function popupHtml(layerName, id, p, extra = "", x = null) {
   const l = LAYERS[layerName];
   const rows = Object.entries(p || {})
@@ -2144,12 +2159,13 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.url ? `<div class="lt">On Património Cultural: ${link(p.url, "the building's record")}</div>` : ""}` : "";
   const hz = (PMOU_LAYERS.includes(layerName) || layerName === PARECERES || layerName === DEMOLICOES || layerName === ACESSIVEL) ? heritageNote(layerName, id) : "";
   const key = itemKey(layerName, id), url = shareUrl(key);
-  const acts = `<div class="acts"><a href="${esc(url)}">Direct link</a>${!hasDoor(p, x) ? "" : x?.sv
-    ? `<a class="sv-door" href="${esc(svUrl(...x.sv))}" target="_blank" rel="noopener" title="Google Street View at the door, looking at it">Street View</a>`
-    : `<a class="sv" target="_blank" rel="noopener" title="Google Street View at this spot" hidden>Street View</a>`}
-    <button type="button" class="share" data-url="${esc(url)}" title="Copy the link to this item">Share</button></div>`;
-  return `<div class="pop" data-key="${esc(key)}"><h3>${esc(labelOf(p, id))}</h3>${acts}
-    <div class="lt symhead">${markerSym(layerName, id, p) || `<span class="sw" style="display:inline-block;background:${l ? featColor(layerName, p) : "#999"}"></span>`} ${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div>
+  const acts = `<div class="acts"><button type="button" class="chip share" data-url="${esc(url)}" title="Copy the link to this item">${ICON_COPY}<span>Copy</span></button>${CAN_SHARE ? `<button type="button" class="chip webshare" data-url="${esc(url)}" data-title="${esc(labelOf(p, id))}" title="Share this item with another app">${ICON_SHARE}Share</button>` : ""}
+    ${!hasDoor(p, x) ? "" : x?.sv
+    ? `<a class="chip sv-door" href="${esc(svUrl(...x.sv))}" target="_blank" rel="noopener" title="Google Street View at the door, looking at it">${ICON_SV}Street View</a>`
+    : `<a class="chip sv" target="_blank" rel="noopener" title="Google Street View at this spot" hidden>${ICON_SV}Street View</a>`}</div>`;
+  // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
+  return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
+    <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${symbolKey(layerName, id, p)}
     ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${hz}${extra}${ageLine(p, layerName)}${detailsHtml(x)}${nearbyHtml(layerName, id)}<table>${rows}</table></div>`;
 }
@@ -2248,7 +2264,7 @@ function nearbyHtml(layerName, id) {
   const more = items.length > NEAR_MAX ? `<li class="s">and ${items.length - NEAR_MAX} more</li>` : "";
   return `<details class="overlap"><summary>Overlapping: ${items.length}</summary><ul>${li}${more}</ul></details>`;
 }
-// The open popup goes into the address bar; the Share button copies its link.
+// The open popup goes into the address bar; the Copy button copies its link.
 // On mobile an item's details are not shown as a popup over the marker but in a
 // sheet covering the map: the popup's content is moved there, the popup itself
 // stays hidden (and does not pan the map). Closing the sheet closes the popup.
@@ -2321,13 +2337,19 @@ async function copyText(text) {
   ta.remove();
   return ok;
 }
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest(".pop .webshare");
+  if (!b) return;
+  navigator.share({ title: b.dataset.title, url: b.dataset.url }).catch(() => {}); // closing the menu is no error worth showing
+});
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest(".pop .share");
   if (!b) return;
   const ok = await copyText(b.dataset.url);
-  b.textContent = ok ? "Link copied" : "Copy failed";
+  const label = b.querySelector("span");
+  label.textContent = ok ? "Link copied" : "Copy failed";
   b.classList.toggle("done", ok);
-  setTimeout(() => { b.textContent = "Share"; b.classList.remove("done"); }, 1800);
+  setTimeout(() => { label.textContent = "Copy"; b.classList.remove("done"); }, 1800);
 });
 // Clicking an overlapping item jumps to it (construction items: zoom to them).
 document.addEventListener("click", (ev) => {
