@@ -2492,8 +2492,12 @@ const clusters = [];
 const clusterOf = new Map(); // entry -> its group's marker
 const placeOf = (p) => p?.rua || p?.sitio || p?.lugar || "";
 const groupPlace = (p) => (splitDoors && p?.local === "porta" ? "" : placeOf(p));
+// Puts the shown items on the map: those that share a place as one numbered marker, the rest
+// each on its own. Grouped items are never added (adding thousands of icons only to take them off
+// again was most of the time, e.g. all Alojamento Local licences with Recent Only off).
 function clusterize(shown) {
   lastShown = shown;
+  for (const m of clusters) groups[m.members[0].layer.name].removeLayer(m);
   clusters.length = 0;
   clusterOf.clear();
   const by = new Map();
@@ -2515,10 +2519,11 @@ function clusterize(shown) {
       icon: L.divIcon({ ...io, html: `${io.html || ""}<b class="cnt">${members.length}</b>` }) });
     Object.assign(m, { members, where, page: 0 });
     m.bindPopup(() => clusterHtml(m), { maxWidth: 360 });
-    for (const e of members) { groups[e.layer.name].removeLayer(e.lf); clusterOf.set(e, m); }
-    groups[first.layer.name].addLayer(m);
+    for (const e of members) clusterOf.set(e, m);
     clusters.push(m);
   }
+  for (const e of shown) { const g = groups[e.layer.name]; if (clusterOf.has(e)) g.removeLayer(e.lf); else g.addLayer(e.lf); }
+  for (const m of clusters) groups[m.members[0].layer.name].addLayer(m);
 }
 // Crossing SPLIT_ZOOM: the groups are made again; an open popup opens again on its item's new marker.
 map.on("zoomend", () => {
@@ -2527,7 +2532,6 @@ map.on("zoomend", () => {
   splitDoors = split;
   const open = openItem && byKey.get(openItem.replace("-", ":")); // "<layer>-<id>": layer names have no "-"
   withNav(() => {
-    for (const m of clusters) { groups[m.members[0].layer.name].removeLayer(m); for (const e of m.members) groups[e.layer.name].addLayer(e.lf); }
     clusterize(lastShown);
     if (open && matches(open)) {
       const cl = clusterOf.get(open);
@@ -3274,9 +3278,9 @@ function applyFilters() {
   for (const g of Object.values(groups)) g.clearLayers();
   for (const e of entries) {
     if (e.lf.setStyle) e.lf.setStyle(styleFor(e.layer, e.f));
-    if (matches(e)) { groups[e.layer.name].addLayer(e.lf); shown.push(e); }
+    if (matches(e)) shown.push(e);
   }
-  clusterize(shown);
+  clusterize(shown); // adds them to the map
   drawCedAreas(shown);
   const perLayer = updateFacetCounts();
   for (const k of Object.keys(state.upcoming)) { // what each Upcoming checkbox shows, or would show
