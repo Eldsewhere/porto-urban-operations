@@ -1337,8 +1337,11 @@ const VIEW_BOUNDS = (() => {
   for (const f of window.PMOU_ROADS.features) walk(f.geometry.coordinates);
   return L.latLngBounds([b[1], b[0]], [b[3], b[2]]);
 })();
+// Panning stops a few km past the roads: room for a popup opened at the map's edge (at the coast,
+// the roads end about 1 km past the last items, too little at city zoom to show the whole popup).
+const PAN_BOUNDS = L.latLngBounds([VIEW_BOUNDS.getSouth() - 0.03, VIEW_BOUNDS.getWest() - 0.05], [VIEW_BOUNDS.getNorth() + 0.03, VIEW_BOUNDS.getEast() + 0.05]);
 const map = L.map("map", { preferCanvas: true, doubleClickZoom: false, // a double-click picks a point for Near
-  maxBounds: VIEW_BOUNDS, maxBoundsViscosity: 1 }).setView([41.158, -8.629], 13);
+  maxBounds: PAN_BOUNDS, maxBoundsViscosity: 1 }).setView([41.158, -8.629], 13);
 const fitMinZoom = () => map.setMinZoom(map.getBoundsZoom(VIEW_BOUNDS));
 fitMinZoom();
 map.on("resize", fitMinZoom);
@@ -2468,12 +2471,22 @@ function styleFor(layer, f) {
 const YEAR_FIELDS = { [BASE]: "ano_base", [BME]: "ano_bme", [DR]: "ano_dr", [JFC]: "ano_jfc", [JFB]: "ano_jfb", ...Object.fromEntries(JF_ASSEMBLIES.map((l) => [l, "ano_jf"])) };
 const addYears = (n, feats) => { const k = YEAR_FIELDS[n]; if (k) for (const f of feats) f.properties[k] = f.d?.[0]?.slice(0, 4) || null; };
 for (const n of Object.keys(YEAR_FIELDS)) addYears(n, D.features[n] || []);
-// An icon's hover text: its label and, when it has one, its date (a parish assembly's mention: the place).
+// An icon's hover text: its label and, on the next line, its date when it has one (a parish assembly's mention: the place).
 const hoverTitle = (layerName, f) => {
   const p = f.properties || {};
   const label = isJfAssembly(layerName) ? p.lugar || p.rua || labelOf(p, f.id) : layerName === PIP ? labelOf(p, f.id) : p.nome || labelOf(p, f.id);
-  return f.d?.[0] ? `${label} · ${fmtDate(f.d[0])}` : label;
+  return wrapLines(String(label)) + (f.d?.[0] ? `\n${fmtDate(f.d[0])}` : "");
 };
+// The browser shows a hover title on one line however long: break it at spaces, about 60 characters a line.
+function wrapLines(t, width = 60) {
+  const out = [];
+  let line = "";
+  for (const w of t.split(/\s+/)) {
+    if (line && line.length + 1 + w.length > width) { out.push(line); line = w; } else line = line ? `${line} ${w}` : w;
+  }
+  if (line) out.push(line);
+  return out.join("\n");
+}
 // One Leaflet layer per feature, so filtering is just add/remove.
 const entries = []; // { layer, f, lf, search }
 const byKey = new Map();
@@ -2824,12 +2837,12 @@ const rowName = (layer, p) => {
 function titleEntries(list) {
   for (const e of list) {
     if (!(e.lf instanceof L.Marker)) continue;
-    const t = `${rowName(e.layer, e.f.properties)} · ${hoverTitle(e.layer.name, e.f)}`;
+    const t = `${rowName(e.layer, e.f.properties)}\n${hoverTitle(e.layer.name, e.f)}`; // its row's name, then the name and date, one per line
     e.lf.options.title = t;
     if (e.lf._icon) e.lf._icon.title = t;
   }
   // Heritage areas: the same text on hover (they have no icon).
-  for (const e of list) if (e.layer.name === PATRI) e.lf.bindTooltip(esc(`${rowName(e.layer, e.f.properties)} · ${hoverTitle(e.layer.name, e.f)}`), { sticky: true });
+  for (const e of list) if (e.layer.name === PATRI) e.lf.bindTooltip(esc(`${rowName(e.layer, e.f.properties)}\n${hoverTitle(e.layer.name, e.f)}`).replace(/\n/g, "<br>"), { sticky: true });
 }
 titleEntries(entries);
 const layerHtml = (l) => `
