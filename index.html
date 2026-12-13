@@ -324,11 +324,13 @@
   /* address / plot / earlier permits */
   .pop .det { margin: 6px 0 8px; padding: 6px 8px; background: var(--bg2); border-radius: 6px; font-size: 12.5px; display: grid; gap: 3px; }
   .pop .det b { color: var(--text); }
+  .pop .det.addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* the address, Street View on its right */
+  .pop .det.addr .chip { flex: none; background: var(--bg); }
   .pop .det summary { cursor: pointer; }
   .pop .det ul { margin: 4px 0 0; padding-left: 16px; }
   .pop .det li { margin-bottom: 4px; color: var(--text2); }
   /* direct link + share in popups */
-  /* The popup's actions: chips with an icon (Copy, Share where the system has a share menu, Street View). */
+  /* The popup's actions: chips with an icon (Copy, Share where the system has a share menu; Street View is in the Address box). */
   .pop-head { display: flex; align-items: center; gap: 10px; padding-right: 30px; margin-bottom: 8px; } /* room for the close button */
   .pop-head .ph-ic { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; }
   .pop-head .sym { position: relative; display: inline-block; width: 24px; height: 24px; transform: scale(1.2); }
@@ -509,6 +511,7 @@ const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const LABEL_FIELDS = ["nud_capa", "num_titulo", "n_de_processo", "designacao_do_trabalho", "nome"];
 // nome/descricao/url are shown above the table instead (GO Porto popover).
 const HIDDEN_FIELDS = new Set(["url_diploma", "grau", // heritage: said at the top of the popup
+  "morada", "rua", "lugar", "codigo_postal", // every layer: in the popup's Address box (addressBox)
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
@@ -1309,9 +1312,11 @@ const cutoff = () => new Date(Date.now() - state.days * 864e5).toISOString().sli
 // Map colours for each theme (the page's own colours are CSS variables).
 const THEMES = {
   dark: { base: "Dark grey", casing: "#0f1318", road: "#7d8899", minor: "#566173", maskFill: "#000", maskOpacity: 0.5,
-    border: "#94a3b8", mark: "#fff", cons: { metro: "#0891b2", rail: "#cbd5e1", road: "#e8913a", site: "#a8a29e" } },
+    border: "#94a3b8", mark: "#fff", cons: { metro: "#0891b2", rail: "#cbd5e1", road: "#e8913a", site: "#a8a29e" },
+    railMetro: "#4a7fc1", railTrain: "#2e9b58" }, // the existing lines: lighter twins of the brand colours, readable on the dark map
   light: { base: "Light grey", casing: "#fff", road: "#475569", minor: "#7c8aa0", maskFill: "#8a94a3", maskOpacity: 0.55,
-    border: "#334155", mark: "#111", cons: { metro: "#0891b2", rail: "#1f2937", road: "#92400e", site: "#57534e" } },
+    border: "#334155", mark: "#111", cons: { metro: "#0891b2", rail: "#1f2937", road: "#92400e", site: "#57534e" },
+    railMetro: "#00305f", railTrain: "#00612b" }, // Metro do Porto's navy, CP's green
 };
 let theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
 const TH = () => THEMES[theme];
@@ -1365,10 +1370,10 @@ if (window.PMOU_ROADS) {
 }
 // The metro and train lines as they are (site/rail.js, from OpenStreetMap, scripts/rail.js), drawn
 // whole past the city limits: part of the background with the roads, not clickable, no checkbox.
-const RAIL_COLOR = { metro: "#2563eb", train: "#b45309" };
+// Colours: Metro do Porto's navy and CP's green (THEMES: lighter twins on the dark map).
 if (window.PMOU_RAIL) {
-  L.geoJSON(window.PMOU_RAIL, { pane: "roads", renderer: L.canvas({ pane: "roads" }), interactive: false,
-    style: (f) => ({ color: RAIL_COLOR[f.properties.kind] || RAIL_COLOR.train, weight: 3, opacity: 0.4, lineCap: "butt" }) }).addTo(roads);
+  restyle.push(L.geoJSON(window.PMOU_RAIL, { pane: "roads", renderer: L.canvas({ pane: "roads" }), interactive: false,
+    style: (f) => ({ color: f.properties.kind === "metro" ? TH().railMetro : TH().railTrain, weight: 3, opacity: 0.85, lineCap: "butt" }) }).addTo(roads));
 }
 if (window.PMOU_ROADS || window.PMOU_RAIL) {
   roads.addTo(map);
@@ -1560,8 +1565,8 @@ const LINE_OVERLAYS = [
   { sect: LINES_SECT, data: window.PMOU_CYCLE, search: "cycle lane ciclovia",
     note: "From the Câmara do Porto's open data.",
     kinds: [
-      { kind: "cycleplanned", label: "Cycle lanes: planned", color: "#15803d", weight: 3, dash: "1 6" },
-      { kind: "cyclebuilt", label: "Cycle lanes: existing", color: "#15803d", weight: 3.5 },
+      { kind: "cycleplanned", label: "Cycle lanes: planned", color: "#06b6d4", weight: 3, dash: "1 6" },
+      { kind: "cyclebuilt", label: "Cycle lanes: existing", color: "#06b6d4", weight: 3.5 },
     ],
     tip: (p, k) => `<b>${esc(p.name || p.street || "Cycle lane")}</b><br>Cycle lane, ${k.dash ? "planned" : "existing"}` +
       (p.street && p.name ? ` · ${esc(p.street)}` : "") + (p.surface ? ` · ${esc(p.surface)}` : "") + (p.width ? ` · ${esc(p.width)} m wide` : "") },
@@ -1848,10 +1853,34 @@ function baseOnWork(b, head = "On BASE") {
 const PAR_BY_ID = new Map((D.features[PARECERES] || []).map((f) => [f.id, f]));
 // Address, plot area and earlier permits (feature.x, from lib/enrich.js).
 const fmtNum = (v) => v === null || v === undefined || v === "" ? null : Number(v).toLocaleString("en-GB");
+// Every popup's address, in the same box at the same place (under the Badges): the door's
+// (lib/enrich.js), else the item's own address, else (planning decisions, Porto Vivo homes, Domus
+// Social works, traffic restrictions: the street) its name, which is its address, else the street or place it was placed on. With the postal code.
+const ADDRESS_IN_NAME = new Set([PARECERES, CEDENCIAS, DEMOLICOES, ACESSIVEL, PORTOVIVO, DOMUS, "transito", "transito_part"]);
+function addressOf(layerName, p, x) {
+  if (x?.morada) return [x.morada, x.codigo_postal];
+  if (!p) return null;
+  if (p.morada) return [p.morada, p.codigo_postal];
+  if (ADDRESS_IN_NAME.has(layerName) && p.nome) {
+    const fr = p.freguesia, n = fr && p.nome.endsWith(` - ${fr}`) ? p.nome.slice(0, -(fr.length + 3)) : p.nome; // "… - Bonfim": the parish
+    return [n, p.codigo_postal];
+  }
+  const street = p.rua || p.lugar || p.sitio;
+  return street ? [street, p.codigo_postal] : null;
+}
+// Street View in the box, for an address with a door: at the door, looking at it (x.sv), else at
+// the item's spot (its href set when the popup opens, afterPopupContent).
+function addressBox(layerName, p, x) {
+  const a = addressOf(layerName, p, x);
+  if (!a) return "";
+  const sv = !hasDoor(p, x) ? "" : x?.sv
+    ? `<a class="chip sv-door" href="${esc(svUrl(...x.sv))}" target="_blank" rel="noopener" title="Google Street View at the door, looking at it">${ICON_SV}Street View</a>`
+    : `<a class="chip sv" target="_blank" rel="noopener" title="Google Street View at this spot" hidden>${ICON_SV}Street View</a>`;
+  return `<div class="det addr"><div><b>Address</b> ${esc(a[0])}${a[1] ? ` · ${esc(a[1])}` : ""}</div>${sv}</div>`;
+}
 function detailsHtml(x) {
   if (!x) return "";
   const rows = [];
-  if (x.morada) rows.push(`<div><b>Address</b> ${esc(x.morada)}${x.codigo_postal ? ` · ${esc(x.codigo_postal)}` : ""}</div>`);
   if (x.area_m2) rows.push(`<div><b>Plot</b> ${fmtNum(x.area_m2)} m²</div>`);
   // Planning decisions published in the Boletim Municipal (newest first), from 2020.
   if (x.despachos?.length) {
@@ -2159,14 +2188,11 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.url ? `<div class="lt">On Património Cultural: ${link(p.url, "the building's record")}</div>` : ""}` : "";
   const hz = (PMOU_LAYERS.includes(layerName) || layerName === PARECERES || layerName === DEMOLICOES || layerName === ACESSIVEL) ? heritageNote(layerName, id) : "";
   const key = itemKey(layerName, id), url = shareUrl(key);
-  const acts = `<div class="acts"><button type="button" class="chip share" data-url="${esc(url)}" title="Copy the link to this item">${ICON_COPY}<span>Copy</span></button>${CAN_SHARE ? `<button type="button" class="chip webshare" data-url="${esc(url)}" data-title="${esc(labelOf(p, id))}" title="Share this item with another app">${ICON_SHARE}Share</button>` : ""}
-    ${!hasDoor(p, x) ? "" : x?.sv
-    ? `<a class="chip sv-door" href="${esc(svUrl(...x.sv))}" target="_blank" rel="noopener" title="Google Street View at the door, looking at it">${ICON_SV}Street View</a>`
-    : `<a class="chip sv" target="_blank" rel="noopener" title="Google Street View at this spot" hidden>${ICON_SV}Street View</a>`}</div>`;
+  const acts = `<div class="acts"><button type="button" class="chip share" data-url="${esc(url)}" title="Copy the link to this item">${ICON_COPY}<span>Copy</span></button>${CAN_SHARE ? `<button type="button" class="chip webshare" data-url="${esc(url)}" data-title="${esc(labelOf(p, id))}" title="Share this item with another app">${ICON_SHARE}Share</button>` : ""}</div>`;
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}
+    ${symbolKey(layerName, id, p)}${addressBox(layerName, p, x)}
     ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${hz}${extra}${ageLine(p, layerName)}${detailsHtml(x)}${nearbyHtml(layerName, id)}<table>${rows}</table></div>`;
 }
 
