@@ -1355,6 +1355,15 @@ if (window.PMOU_ROADS) {
     },
   }).addTo(roads);
   restyle.push(draw(true), draw(false)); // casing under motorways and trunk roads, then the roads
+}
+// The metro and train lines as they are (site/rail.js, from OpenStreetMap, scripts/rail.js), drawn
+// whole past the city limits: part of the background with the roads, not clickable, no checkbox.
+const RAIL_COLOR = { metro: "#2563eb", train: "#b45309" };
+if (window.PMOU_RAIL) {
+  L.geoJSON(window.PMOU_RAIL, { pane: "roads", renderer: L.canvas({ pane: "roads" }), interactive: false,
+    style: (f) => ({ color: RAIL_COLOR[f.properties.kind] || RAIL_COLOR.train, weight: 3, opacity: 0.4, lineCap: "butt" }) }).addTo(roads);
+}
+if (window.PMOU_ROADS || window.PMOU_RAIL) {
   roads.addTo(map);
   map.attributionControl.addAttribution("Roads and works © OpenStreetMap contributors");
 }
@@ -1524,17 +1533,6 @@ const PDM_EN = { "elevada frequência": "High frequency", "alta qualidade": "Hig
 const STRUCTURE_EN = { "Túnel": "tunnel", "Viaduto": "viaduct", "Ponte": "bridge" };
 const NO_DATES = "Not affected by the Recent Only filter: no dates.";
 const LINE_OVERLAYS = [
-  // The metro and train lines as they are (OpenStreetMap, scripts/rail.js), drawn whole past the
-  // city limits; shown from the start.
-  { sect: LINES_SECT, data: window.PMOU_RAIL, search: "rail railway train comboio cp metro existing",
-    note: "From OpenStreetMap (© OpenStreetMap contributors), drawn whole, past the city limits.",
-    kinds: [
-      { kind: "railmetro", src: "metro", label: "Metro: existing", color: "#2563eb", weight: 3, opacity: 0.4, on: true },
-      { kind: "railtrain", src: "train", label: "Train: existing", color: "#b45309", weight: 3, opacity: 0.4, on: true },
-    ],
-    tip: (p, k) => k.kind === "railmetro"
-      ? `<b>${p.name ? `Metro line${p.name.includes(",") ? "s" : ""} ${esc(p.name)}` : "Metro track"}</b><br>Metro do Porto, existing`
-      : `<b>${esc(p.name || "Railway")}</b><br>Railway line, existing` },
   { sect: LINES_SECT, data: window.PMOU_PDM, search: "pdm plano diretor municipal 2021 planned proposta",
     note: "From Porto's 2021 master plan (PDM 2021), in the Câmara's open data: what the plan proposed in 2021; some of it has been built since.",
     kinds: [
@@ -1577,8 +1575,6 @@ for (const o of LINE_OVERLAYS) {
         : { color: k.color, weight: w(f), dashArray: k.dash, opacity: k.opacity ?? 0.9, lineCap: k.dash === "1 6" ? "round" : "butt", fill: false }) }).addTo(g);
     L.geoJSON(feats, { ...opts, pointToLayer: (f, ll) => station(f, ll, true), style: { weight: 12, opacity: 0, fillOpacity: 0 },
       onEachFeature: (f, l) => l.bindTooltip(`${o.tip(f.properties, k)}<br><i>${o.note} ${NO_DATES}</i>`, { sticky: true }) }).addTo(g);
-    // Only the existing metro and train lines are on from the start.
-    if (k.on) g.addTo(map);
     for (const f of feats) {
       CONS_ITEMS.push({ f, kind: k.kind, label: k.label, color: k.color, sect: o.sect });
       consSearch.set(f, norm(`${o.search} ${k.label} ${o.tip(f.properties, k).replace(/<[^>]+>/g, " ")} ${Object.values(f.properties).join(" ")}`));
@@ -1659,7 +1655,7 @@ function filterDevelopments() {
   }
 }
 const overlays = {};
-if (window.PMOU_ROADS) overlays["Highways & main roads"] = roads;
+if (window.PMOU_ROADS || window.PMOU_RAIL) overlays["Roads, metro & train lines"] = roads;
 if (window.PMOU_BOUNDARY) overlays["Grey out outside Porto / parish"] = outside;
 L.control.layers(bases, overlays, { position: "topright" }).addTo(map);
 
