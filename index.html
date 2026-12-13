@@ -61,10 +61,6 @@
   #loading .lbar { height: 6px; margin: 12px 0 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
   #loading .lbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
   #loading .lmsg { font-size: 12px; color: var(--muted); }
-  /* older items still loading: a note at the map's bottom left */
-  #later { position: absolute; left: 10px; bottom: 26px; z-index: 1000; padding: 6px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); font-size: 12px; pointer-events: none; }
-  #later i { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-  #later b { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
   html, body { height: 100%; margin: 0; }
   body { display: flex; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
   #side { position: relative; width: var(--side-w, 420px); min-width: 320px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg); }
@@ -253,13 +249,14 @@
     background: var(--c); color: #fff; font: 700 8.5px/13px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.2px #fff; }
   /* use type: a pictogram instead of letters */
   .ic-badge.ic-glyph { display: inline-flex; align-items: center; justify-content: center; }
-  /* The popup's "Legend": the marker as on the map, then each part, laid out in a list. */
+  /* The popup's "Badges": each badge, laid out in a list. */
   .symkey { margin: 2px 0 6px; font-size: 12px; }
   .symkey summary { cursor: pointer; color: var(--muted); display: flex; align-items: center; gap: 6px; min-height: 28px; list-style: none; }
   .symkey summary::-webkit-details-marker { display: none; }
   .symkey summary::before { content: "\25B8"; font-size: 11px; width: 10px; } /* ▸ folded, ▾ open: the arrow display:flex hides */
   .symkey[open] summary::before { content: "\25BE"; }
-  .symkey .sym { position: relative; display: inline-block; width: 24px; height: 24px; flex: none; }
+  .symkey .sym, .symhead .sym { position: relative; display: inline-block; width: 24px; height: 24px; flex: none; }
+  .symhead { display: flex; align-items: center; gap: 6px; }
   .symkey ul { margin: 2px 0 0; padding: 0; list-style: none; }
   .symkey li { display: flex; align-items: center; gap: 10px; margin: 5px 0; color: var(--text2); }
   .symkey summary .k { display: inline-flex; align-items: center; position: relative; }
@@ -643,7 +640,7 @@ function codesFor(layer) {
   return m;
 }
 const icBadgeColor = (layer, v) => (layer === GOPORTO ? gpColor(v) : layerColor(layer));
-// A badge's meaning, as its hover text; the popup's "Legend" lists them.
+// A badge's meaning, as its hover text; the popup's "Badges" lists them.
 const BADGE_LABEL = { estado: "Status", entidade: "Body", fase: "Stage", tema: "Kind", motivo: "Reason", projeto: "Project",
   pedido_tipo: "Request", tipologia: "Type", origem: "Seller", demolicao: "Demolition for", requerente: "Requested by",
   desc_tipo_uso: "Use", especif_tipo_de_trabalho: "Work" };
@@ -1234,9 +1231,10 @@ function fmtAge(a) {
 }
 const ageBadgeHtml = (a, color) => `<span class="age" style="background:${color};color:${inkFor(color)}" title="${a.days.toLocaleString()} days since ${esc(DATE_NAMES[a.field] || a.field)} (${esc(a.since)})">${fmtAge(a)}</span>`;
 const ageBadge = (p, layerName) => { const a = ageOf(p); return a ? ageBadgeHtml(a, badgeColor(layerName, p)) : ""; };
+// The popup's line under "Badges", which already shows the day badge: text only.
 const ageLine = (p, layerName) => {
   const a = ageOf(p);
-  return a ? `<div class="lt">${ageBadgeHtml(a, badgeColor(layerName, p))}active for ${a.days.toLocaleString()} day${a.days === 1 ? "" : "s"}, since ${esc(fmtDate(a.since))} (${esc(DATE_NAMES[a.field] || a.field)})</div>` : "";
+  return a ? `<div class="lt">Active for ${a.days.toLocaleString()} day${a.days === 1 ? "" : "s"}, since ${esc(fmtDate(a.since))} (${esc(DATE_NAMES[a.field] || a.field)})</div>` : "";
 };
 
 // ---------- state ----------
@@ -2151,7 +2149,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     : `<a class="sv" target="_blank" rel="noopener" title="Google Street View at this spot" hidden>Street View</a>`}
     <button type="button" class="share" data-url="${esc(url)}" title="Copy the link to this item">Share</button></div>`;
   return `<div class="pop" data-key="${esc(key)}"><h3>${esc(labelOf(p, id))}</h3>${acts}
-    <div class="lt"><span class="sw" style="display:inline-block;background:${l ? featColor(layerName, p) : "#999"}"></span> ${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div>
+    <div class="lt symhead">${markerSym(layerName, id, p) || `<span class="sw" style="display:inline-block;background:${l ? featColor(layerName, p) : "#999"}"></span>`} ${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div>
     ${symbolKey(layerName, id, p)}
     ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${hz}${extra}${ageLine(p, layerName)}${detailsHtml(x)}${nearbyHtml(layerName, id)}<table>${rows}</table></div>`;
 }
@@ -3464,7 +3462,7 @@ function updateWorkLabels() {
     if (++n >= PBADGE_MAX) break;
   }
 }
-/** The badges an outline (or a PIP, a land handover) shows from zoom PBADGE_ZOOM: also in the popup's "Legend". */
+/** The badges an outline (or a PIP, a land handover) shows from zoom PBADGE_ZOOM: also in the popup's "Badges". */
 function workBadges(pl, p) {
   if (pl === CEDENCIAS) { const fp = CED_PURPOSE_PATHS[cedPurpose(p.finalidade)]; return p.pedido_tipo && fp ? `<b class="ic-badge ic-glyph"${bt("For", cedPurpose(p.finalidade))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(fp)}</b>` : ""; }
   if (pl === "Estud_proj") return badge(pl, p.especif_tipo_de_trabalho); // studies and projects: the work subtype
@@ -3472,9 +3470,9 @@ function workBadges(pl, p) {
   const fl = p.pisos_acima_csol; // floors: building permits only
   return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso);
 }
-// The popup's "Legend": the item's marker (an outline's colour and badges) and what each part means:
-// the pictogram, each badge (from its hover text, so it always matches the map), faded / striped /
-// dashed, and the age badge.
+// The popup's header shows the item's marker as on the map (markerSym; an outline: its colour), the
+// pictogram's meaning as its hover text. "Badges" under it lists the badges and what each means
+// (from their hover text, so it always matches the map), faded / striped / dashed, and the age badge.
 const FADED = { [TURISMO]: "Lighter: already open, with its licence", [BASE]: "Faded: bids closed, no contract yet",
   [LEILOES]: "Faded: no longer taking bids (over, postponed or cancelled)", [STCP]: "Faded: over", [METRO]: "Faded: over",
   [BME]: "Faded: the period to object or take part is over", [DESAF]: "Faded: the period to object or take part is over",
@@ -3486,41 +3484,45 @@ function glyphMeaning(layerName, p, title) {
   if (layerName === BASE) return `Signed contract: ${title}; its colour, the status (${tr(p.situacao || "")})`;
   return `Pictogram: ${title}`;
 }
+function markerSym(layerName, id, p) {
+  const f = byKey.get(`${layerName}:${id}`)?.f;
+  if (f?.geometry?.type !== "Point" || !p) return "";
+  const ic = markerFor({ name: layerName }, f, [0, 0]).options?.icon?.options;
+  if (!ic?.html) return "";
+  return `<span class="sym ${esc(ic.className || "")}" title="${esc(glyphMeaning(layerName, p, LAYERS[layerName]?.title || layerName))}">${ic.html}</span>`;
+}
 function symbolKey(layerName, id, p) {
   const e = byKey.get(`${layerName}:${id}`), f = e?.f;
   if (!f || !p) return "";
-  const title = LAYERS[layerName]?.title || layerName;
   const dom = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d; };
   // Each badge alone (a badge holding the floors badge is shown without it: the floors get their own line).
   const marks = (html) => [...dom(html).querySelectorAll(".ic-badge[title], .ic-out[title], .fl-sub[title]")]
     .map((el) => { const c = el.cloneNode(true); c.querySelectorAll(".fl-sub").forEach((x) => x.remove()); return c; });
-  const rows = [];
-  let sym;
+  const rows = [], extra = []; // extra: the badges, also in the folded line, without their text
   if (f.geometry?.type === "Point") {
     const ic = markerFor({ name: layerName }, f, [0, 0]).options?.icon?.options;
     if (!ic?.html) return "";
     const cls = ic.className || "";
-    sym = `<span class="sym ${esc(cls)}">${ic.html}</span>`;
-    const bare = dom(ic.html); bare.querySelectorAll(".ic-badge, .ic-out").forEach((x) => x.remove());
-    rows.push([`<span class="sym ${esc(cls.replace(/\b(closed|est|tender)\b/g, ""))}">${bare.innerHTML}</span>`, glyphMeaning(layerName, p, title)]);
-    for (const el of marks(ic.html)) rows.push([el.outerHTML, el.title]);
+    for (const el of marks(ic.html)) { rows.push([el.outerHTML, el.title]); extra.push(el.outerHTML); }
     if (/\bclosed\b/.test(cls)) rows.push(["", FADED[layerName] || "Faded: refused, closed, lapsed or over"]);
     if (/\btender\b/.test(cls)) rows.push(["", "Striped: a tender, no contract signed yet"]);
-    if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated (the street, area or bairro it names, not the exact place)"]);
-  } else {
-    sym = `<span class="sw" style="display:inline-block;background:${featColor(layerName, p)}"></span>`;
-    rows.push([sym, `Colour: ${title}`]);
+    if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated"]);
+  }
+  // An outline's fill: strong when its date is in the Recent period, nearly transparent when older (styleFor).
+  else if (!isRestriction(layerName) && layerName !== PATRI && f.geometry) {
+    const hot = recentStyle(f), c = featColor(layerName, p);
+    rows.push([`<span class="sw" style="display:inline-block;background:${c}${hot ? "" : ";opacity:.35"}"></span>`,
+      hot ? `Strong fill: dated in the last ${state.days} days (the Recent period)` : `Transparent fill: dated more than ${state.days} days ago, or undated`]);
   }
   // Badges on the outline (or under the marker) from zoom PBADGE_ZOOM; a traffic restriction's requester on its line.
   const work = workBadges(layerName, p), line = isRestriction(layerName) ? badge(layerName, p.requerente) : "";
-  const extra = []; // badges besides the marker's own: also in the folded line, without their text
-  for (const el of marks(work)) { rows.push([el.outerHTML, `${el.title} (on the map from zoom ${PBADGE_ZOOM})`]); extra.push(el.outerHTML); }
-  for (const el of marks(line)) { rows.push([el.outerHTML, `${el.title} (on the line, from zoom ${WLABEL_ZOOM})`]); extra.push(el.outerHTML); }
+  for (const el of marks(work)) { rows.push([el.outerHTML, el.title]); extra.push(el.outerHTML); }
+  for (const el of marks(line)) { rows.push([el.outerHTML, el.title]); extra.push(el.outerHTML); }
   // The start date's name is the traffic restrictions' ("restriction start"); STCP and Metro share the field.
   const since = (layerName === STCP || layerName === METRO) && e.age?.field === "data_inicio" ? "it started" : DATE_NAMES[e.age?.field] || e.age?.field;
-  if (e.age) { const a = ageBadgeHtml(e.age, badgeColor(layerName, p)); rows.push([a, `Number: days since ${since} (${fmtDate(e.age.since)}); on the map with "badges" on, from zoom ${BADGE_ZOOM}`]); extra.push(a); }
+  if (e.age) { const a = ageBadgeHtml(e.age, badgeColor(layerName, p)); rows.push([a, `Number: days since ${since} (${fmtDate(e.age.since)})`]); extra.push(a); }
   if (!rows.length) return "";
-  return `<details class="symkey"><summary>Legend ${sym}${extra.map((h) => `<span class="k">${h}</span>`).join("")}</summary><ul>${rows.map(([k, t]) => `<li><span class="k">${k}</span><span>${esc(t)}</span></li>`).join("")}</ul></details>`;
+  return `<details class="symkey"><summary>Badges ${extra.map((h) => `<span class="k">${h}</span>`).join("")}</summary><ul>${rows.map(([k, t]) => `<li><span class="k">${k}</span><span>${esc(t)}</span></li>`).join("")}</ul></details>`;
 }
 function updateBadges() {
   updateWorkLabels();
@@ -3827,16 +3829,19 @@ if (dash > 0) {
 }
 urlReady = true;
 syncUrl();
-document.getElementById("loading")?.remove();
-// The older items (data-later.js), when the page did not wait for them: a note on the map while
-// they load; then they join the map, the filters' values and counts, and the parish menu.
-if (!laterReady) {
-  const note = document.createElement("div");
-  note.id = "later";
-  note.innerHTML = '<span>Loading older items…</span><i><b></b></i>';
-  document.getElementById("map").append(note);
-  window.pmouLaterProgress = (got, total) => { if (total) note.querySelector("b").style.width = `${Math.min(100, (got / total) * 100).toFixed(1)}%`; };
-  window.PMOU_LATER.then(addLater, (e) => console.error("older items:", e)).finally(() => { laterReady = true; note.remove(); });
+// The older items (data-later.js), when the page did not wait for them: they join the map, the
+// filters' values and counts, and the parish menu. That blocks the page for a few seconds, so the
+// loading screen stays up until it is done: it goes only when the page can be used.
+if (laterReady) document.getElementById("loading")?.remove();
+else {
+  const box = document.querySelector("#loading .lbox");
+  const say = (title, pct, msg = "") => { if (!box) return; box.querySelector("b").textContent = title; box.querySelector(".lbar i").style.width = `${pct}%`; box.querySelector(".lmsg").textContent = msg; };
+  const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); // lets the screen show the new text
+  say("Loading older items…", 0);
+  window.pmouLaterProgress = (got, total) => say("Loading older items…", total ? Math.min(100, (got / total) * 100).toFixed(1) : 0,
+    `${(got / 1e6).toFixed(1)} MB${total ? ` of ${(total / 1e6).toFixed(1)} MB` : ""}`);
+  window.PMOU_LATER.then(async (later) => { say("Adding older items…", 100); await frame(); addLater(later); }, (e) => console.error("older items:", e))
+    .finally(async () => { laterReady = true; await frame(); document.getElementById("loading")?.remove(); });
 }
 function addLater(later) {
   if (!later) return;
