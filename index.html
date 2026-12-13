@@ -324,6 +324,8 @@
   /* address / plot / earlier permits */
   .pop .det { margin: 6px 0 8px; padding: 6px 8px; background: var(--bg2); border-radius: 6px; font-size: 12.5px; display: grid; gap: 3px; }
   .pop .det b { color: var(--text); }
+  .pop .lt.meta { display: flex; align-items: flex-start; gap: 6px; }
+  .pop .lt.meta svg { width: 13px; height: 13px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
   .pop .det.addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* the address, Street View on its right */
   .pop .det.addr .chip { flex: none; background: var(--bg); }
   .pop .det summary { cursor: pointer; }
@@ -355,8 +357,11 @@
   .popnav .pg { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); }
   .popnav .on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* "Nearby" list in popups */
-  .pop .overlap { margin: 6px 0 8px; font-size: 12.5px; }
-  .pop .overlap summary { cursor: pointer; font-weight: 600; }
+  .pop .overlap { margin: -4px 0 6px; font-size: 12px; } /* under Badges, folded the same way */
+  .pop .overlap summary { cursor: pointer; color: var(--muted); display: flex; align-items: center; gap: 6px; min-height: 24px; list-style: none; }
+  .pop .overlap summary::-webkit-details-marker { display: none; }
+  .pop .overlap summary::before { content: "\25B8"; font-size: 11px; width: 10px; }
+  .pop .overlap[open] summary::before { content: "\25BE"; }
   .pop .overlap ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
   .pop .overlap li { display: grid; grid-template-columns: 10px 1fr auto; gap: 0 6px; align-items: baseline; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
   .pop .overlap li:hover { background: var(--hover); }
@@ -1687,7 +1692,7 @@ const me = L.layerGroup().addTo(map);
 // shown (map layers, construction lines, new developments); items with no position are hidden.
 // An item is near when any part of its outline's bounding box is within the distance.
 const NEAR_CHOICES = [[250, "250 m"], [500, "500 m"], [1000, "1 km"], [2000, "2 km"]];
-const NEAR = { on: false, ll: null, r: 500, circle: null, el: null, mine: null, pin: null }; // mine: my location; pin: a picked point
+const NEAR = { on: false, ll: null, r: 500, circle: null, shade: null, el: null, mine: null, pin: null }; // mine: my location; pin: a picked point
 const nearBounds = (b) => {
   if (!NEAR.on) return true;
   const p = NEAR.ll, q = L.latLng(Math.min(Math.max(p.lat, b.getSouth()), b.getNorth()), Math.min(Math.max(p.lng, b.getWest()), b.getEast()));
@@ -1695,9 +1700,21 @@ const nearBounds = (b) => {
 };
 const nearLatLng = (ll) => !NEAR.on || map.distance(NEAR.ll, ll) <= NEAR.r;
 const nearKey = () => (NEAR.on ? `${NEAR.ll.lat},${NEAR.ll.lng},${NEAR.r}` : "");
+// Outside the circle the map is shaded, as outside Porto (the mask pane: under the data): a
+// world-sized polygon with the circle (96 points) cut out.
+const nearShadeStyle = () => ({ stroke: false, fillColor: TH().maskFill, fillOpacity: TH().maskOpacity * 0.8 });
+function nearShade() {
+  const { lat, lng } = NEAR.ll, dLat = NEAR.r / 111320, dLng = NEAR.r / (111320 * Math.cos((lat * Math.PI) / 180));
+  const ring = Array.from({ length: 97 }, (_, i) => { const a = (i / 96) * 2 * Math.PI; return [lng + dLng * Math.cos(a), lat + dLat * Math.sin(a)]; });
+  const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+  drawMask(state.freg); // makes the mask pane, if not made yet
+  return L.geoJSON({ type: "Polygon", coordinates: [world, ring] }, { pane: "mask", renderer: maskRenderer, interactive: false, style: nearShadeStyle }).addTo(map);
+}
 function nearRedraw(fit) {
   NEAR.circle?.remove(); NEAR.circle = null;
+  NEAR.shade?.remove(); NEAR.shade = null;
   if (NEAR.on) {
+    if (window.PMOU_BOUNDARY) NEAR.shade = nearShade();
     NEAR.circle = L.circle(NEAR.ll, { pane: "me", renderer: meRenderer, radius: NEAR.r, color: "#2563eb", weight: 2, dashArray: "6 6", fill: false, interactive: false }).addTo(map);
     if (fit) map.flyToBounds(NEAR.circle.getBounds(), { padding: [20, 20], duration: 0.8 });
   }
@@ -1953,6 +1970,18 @@ const ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9"
 const ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 // The system's share menu (phones, the installed app): only where the browser has one.
 const CAN_SHARE = typeof navigator.share === "function";
+// Every popup, in the same order: header and chips; Badges; Overlapping; Address; how long it has been active;
+// the layer's own facts and text; where it is placed (whereLine, a pin) and where the data comes
+// from (srcLine, a link), both last, both looking the same in every layer.
+const ICON_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const ICON_SRC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const whereLine = (html) => `<div class="lt meta where">${ICON_PIN}<span>${html}</span></div>`;
+const srcLine = (html) => `<div class="lt meta src">${ICON_SRC}<span>${html}</span></div>`;
+// The source of the layers whose popup says none of its own.
+const LAYER_SOURCE = (n) => PMOU_LAYERS.includes(n) || n === "Estud_proj" ? `On the city's map of urban operations (PMOU): <a href="${esc(D.source)}" target="_blank" rel="noopener">websig.cm-porto.pt</a>`
+  : isRestriction(n) ? 'On the city\'s traffic platform: <a href="https://transito.cm-porto.pt/" target="_blank" rel="noopener">transito.cm-porto.pt</a>'
+  : n === DOMUS ? 'On Domus Social\'s <a href="https://domussocial.pt/bairros-lista" target="_blank" rel="noopener">works map</a>'
+  : "";
 function popupHtml(layerName, id, p, extra = "", x = null) {
   const l = LAYERS[layerName];
   const rows = Object.entries(p || {})
@@ -1962,10 +1991,10 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   const gp = layerName === GOPORTO && p ? `
     <div class="lt"><span class="badge" style="background:${gpColor(p.estado)}">${esc(tr(p.estado || ""))}</span>${p.localizacao_estimada
       ? ` <span class="badge" style="background:#64748b">${esc(GP_EST_LABEL)}</span>` : ""}</div>
-    ${p.localizacao_estimada ? `<div class="lt"><b>${esc(GP_EST_LABEL)}:</b> goporto.pt gives no position for this work; placed by hand near ${esc(p.localizacao_estimada)}.</div>` : ""}
+    ${p.localizacao_estimada ? whereLine(`<b>${esc(GP_EST_LABEL)}:</b> goporto.pt gives no position for this work; placed by hand near ${esc(p.localizacao_estimada)}.`) : ""}
     ${p.descricao ? `<p class="desc">${esc(p.descricao)}</p>` : ""}
     ${p["Início"] || p["Conclusão"] ? `<div class="lt">Start <b>${esc(p["Início"] || "–")}</b> · Completion <b>${esc(p["Conclusão"] || "–")}</b></div>` : ""}
-    ${/^https:\/\//.test(p.url || "") ? `<div class="lt">Project page: <a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></div>` : ""}
+    ${/^https:\/\//.test(p.url || "") ? srcLine(`On goporto.pt: <a href="${esc(p.url)}" target="_blank" rel="noopener">the work's page</a>`) : ""}
     ${x?.base ? baseOnWork(x.base) : ""}` : "";
   const rq = requestedBy(layerName, p, x) ? `<div class="lt">${requestedBy(layerName, p, x)}</div>${x?.base ? baseOnWork(x.base, `Likely contract${x.base.outros ? ` (${x.base.outros} other contractor${x.base.outros > 1 ? "s" : ""} on this street)` : ""}`)
     + `<div class="lt"><i>Matched by the requesting body and the street, signed in the 3 years before the restriction: not confirmed.</i></div>` : ""}` : "";
@@ -1973,18 +2002,18 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   const link = (u, t) => /^https:\/\//.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : "";
   const bw = layerName === BASE && p ? `
     <div class="lt"><span class="badge" style="background:${baseColor(p)}">${esc(tr(p.situacao || ""))}</span>${baseTenderClosed(p) ? ` <span class="badge" style="background:#94a3b8">Bids closed</span>` : ""} ${esc(p.entidade || "")}</div>
-    <div class="lt">${p.local === "goporto" ? (p.localizacao_estimada
+    ${whereLine(p.local === "goporto" ? (p.localizacao_estimada
         ? `<span class="badge" style="background:#64748b">${esc(GP_EST_LABEL)}</span> goporto.pt gives no position for <b>${esc(p.obra_goporto)}</b>; placed by hand near ${esc(p.localizacao_estimada)}.`
         : `Placed where goporto.pt puts <b>${esc(p.obra_goporto)}</b>.`)
       : p.local === "domus" ? `Placed where Domus Social's works map puts <b>${esc(p.obra_domus)}</b>.`
       : p.sitio ? `Placed at <b>${esc(p.sitio)}</b>, the ${esc(p.entidade)} site the title names.`
       : p.rua ? `Placed on <b>${esc(p.rua)}</b>, the street the title names (position approximate).`
       : p.lugar ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the title names (from OpenStreetMap): the works may be anywhere there.`
-      : "The title names no street or known place: not on the map."}</div>
-    ${p.url_anuncio || p.url_contrato ? `<div class="lt">On base.gov.pt: ${[link(p.url_anuncio, "tender"), link(p.url_contrato, "contract")].filter(Boolean).join(" · ")}</div>` : ""}
+      : "The title names no street or known place: not on the map.")}
+    ${p.url_anuncio || p.url_contrato ? `${srcLine(`On base.gov.pt: ${[link(p.url_anuncio, "tender"), link(p.url_contrato, "contract")].filter(Boolean).join(" · ")}`)}` : ""}
     ${p.obra_goporto ? `${p.descricao ? `<p class="desc">${esc(p.descricao)}</p>` : ""}${/^https:///.test(p.url_goporto || "")
-      ? `<div class="lt">On goporto.pt: <a href="${esc(p.url_goporto)}" target="_blank" rel="noopener">the work's page</a></div>` : ""}` : ""}
-    ${p.obra_domus ? `<div class="lt">On Domus Social's <a href="https://domussocial.pt/bairros-lista" target="_blank" rel="noopener">works map</a></div>` : ""}` : "";
+      ? `${srcLine(`On goporto.pt: <a href="${esc(p.url_goporto)}" target="_blank" rel="noopener">the work's page</a>`)}` : ""}` : ""}
+    ${p.obra_domus ? `${srcLine(`On Domus Social's <a href="https://domussocial.pt/bairros-lista" target="_blank" rel="noopener">works map</a>`)}` : ""}` : "";
   // Boletim Municipal notice: what it is, the period to object, where it is placed, links.
   const per = (p) => {
     if (!p.prazo_fim) return "";
@@ -2005,29 +2034,29 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
       ${p.excerto ? `<div class="lt">People's names are replaced by [name].</div>` : ""}` : ""}
     ${p.deliberacao ? `<div class="lt">${esc(p.reuniao || "Council meeting")}${p.data_reuniao ? `, ${esc(fmtDate(p.data_reuniao))}` : ""}: <b>${esc(p.deliberacao)}</b>${p.valor ? ` · ${esc(p.valor)}` : ""}</div>` : ""}
     ${isMention(p) ? "" : `<p class="desc">${esc(p.titulo || "")}</p>`}
-    <div class="lt">${isMention(p) ? (p.local === "porta" ? `Placed at the door number the minutes give, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(isMention(p) ? (p.local === "porta" ? `Placed at the door number the minutes give, on <b>${esc(p.rua)}</b>.`
       : p.local === "bairro" ? `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the minutes name (outline from OpenStreetMap): what is said is about the bairro, not this spot.`
       : `<span class="badge" style="background:#64748b">Street only</span> Placed on <b>${esc(p.rua)}</b>, the street the minutes name: what is said may be about any part of it.`)
       : p.local === "processo" ? `Placed at its process's planning item (${own ? `<a href="${esc(shareUrl(itemKey(own[0], own[1])))}">${esc(p.processo || "open it")}</a>` : esc(p.processo || "")}).`
       : p.local === "porta" ? `Placed at the door number the text gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the text names: the site may be anywhere on it.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, an area the text names (from OpenStreetMap).`
-      : "The text names no street or known place: not on the map."}</div>
-    ${p.fonte === "cm-porto.pt" ? `<div class="lt">On cm-porto.pt: ${link(p.url_edital, "notice")} · not in the Boletim Municipal yet</div>`
-      : `<div class="lt">In the Boletim Municipal: ${[link(p.url_edital, isMention(p) ? esc(p.titulo || "minutes") : p.deliberacao ? "meeting minutes" : "notice"), link(p.url_boletim, `bulletin ${esc(p.boletim)}`)].filter(Boolean).join(" · ")}</div>`}` : "";
+      : "The text names no street or known place: not on the map.")}
+    ${p.fonte === "cm-porto.pt" ? `${srcLine(`On cm-porto.pt: ${link(p.url_edital, "notice")} · not in the Boletim Municipal yet`)}`
+      : `${srcLine(`In the Boletim Municipal: ${[link(p.url_edital, isMention(p) ? esc(p.titulo || "minutes") : p.deliberacao ? "meeting minutes" : "notice"), link(p.url_boletim, `bulletin ${esc(p.boletim)}`)].filter(Boolean).join(" · ")}`)}`}` : "";
   // Diário da República act: its kind, summary, period to object, where it is placed, link.
   const dr = layerName === DR && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(DR)}">${esc(tr(p.tema || ""))}</span> ${esc(p.tipo_ato || "")} ${esc(p.numero || "")}, ${esc(fmtDate(p.data_publicacao))}</div>
     ${p.emissor && p.emissor !== "Município do Porto" ? `<div class="lt">Issued by <b>${esc(p.emissor)}</b></div>` : ""}
     <p class="desc">${esc(p.sumario || "")}</p>
     ${per(p)}
-    <div class="lt">${p.local === "processo" ? `Placed at its process's planning item (${own ? `<a href="${esc(shareUrl(itemKey(own[0], own[1])))}">${esc(p.processo || "open it")}</a>` : esc(p.processo || "")}).`
+    ${whereLine(p.local === "processo" ? `Placed at its process's planning item (${own ? `<a href="${esc(shareUrl(itemKey(own[0], own[1])))}">${esc(p.processo || "open it")}</a>` : esc(p.processo || "")}).`
       : p.local === "porta" ? `Placed at the address the act gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the act names: the site may be anywhere on it.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, an area the act names (from OpenStreetMap).`
       : p.local === "bairro" ? `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the act names.`
-      : "The act names no street or known place, or covers the whole city: not on the map."}</div>
-    <div class="lt">In the Diário da República: ${link(p.url_ato, "the act")}</div>` : "";
+      : "The act names no street or known place, or covers the whole city: not on the map.")}
+    ${srcLine(`In the Diário da República: ${link(p.url_ato, "the act")}`)}` : "";
   // Planning department decision: month, request, decision, where it is placed, the PDF.
   const pa = (layerName === PARECERES || layerName === DEMOLICOES || layerName === ACESSIVEL) && p ? `
     ${layerName === DEMOLICOES ? `<div class="lt"><span class="badge" style="background:${layerColor(DEMOLICOES)}">${esc(tr(p.demolicao || ""))}</span> a demolition is part of this request</div>` : ""}
@@ -2035,12 +2064,11 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     <div class="lt"><span class="badge" style="background:${layerColor(PARECERES)}">${esc(tr(p.decisao_tipo || ""))}</span> ${esc(tr(p.pedido_tipo || ""))} · <b>${esc(fmtMonth(p.mes))}</b></div>
     <p class="desc">${esc(p.pedido || "")}</p>
     ${p.decisao ? `<p class="desc said">${esc(p.decisao)}</p>` : ""}
-    <div class="lt">Location as given: ${esc(p.nome || "")}</div>
-    <div class="lt">${p.local === "porta" ? `Placed at the door number it gives, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(p.local === "porta" ? `Placed at the door number it gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>: its door number is not in the city's door data, or it gives none.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, an area it names (from OpenStreetMap).`
-      : "It names no street or known place: not on the map."}</div>
-    <div class="lt">On cm-porto.pt: ${link(PARECERES_PAGE, `the ${esc(String(p.mes).slice(0, 4))} summary (PDF)`)} · decisions of the Direção Municipal de Desenvolvimento Urbano</div>` : "";
+      : "It names no street or known place: not on the map.")}
+    ${srcLine(`On cm-porto.pt: ${link(PARECERES_PAGE, `the ${esc(String(p.mes).slice(0, 4))} summary (PDF)`)} · decisions of the Direção Municipal de Desenvolvimento Urbano`)}` : "";
   // STCP service change: kind and reason, lines, dates, the notice's first sentence, the detour per line, links.
   const busLines = (p) => String(p.linhas || "").split(", ").filter(Boolean).map((l) => `<span class="badge" style="background:#475569">${esc(l)}</span>`).join(" ");
   const st = layerName === STCP && p ? `
@@ -2051,10 +2079,10 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
       : p.data_fim ? `On <b>${esc(fmtDate(p.data_inicio))}</b>` : `From <b>${esc(fmtDate(p.data_inicio))}</b>`) : esc(p.quando || "")}${p.vigencia === "Terminada" ? " · over, or no longer listed by STCP" : ""}</div>
     ${p.resumo ? `<p class="desc">${esc(p.resumo)}</p>` : ""}
     ${p.percursos ? `<details><summary>The detour, line by line</summary>${JSON.parse(p.percursos).map((x) => `<div class="lt"><b>${esc(x.line)}</b></div><p class="desc" style="white-space:pre-line">${esc(x.text)}</p>`).join("")}</details>` : ""}
-    <div class="lt">${p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the notice names: the change may be anywhere along it.`
+    ${whereLine(p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the notice names: the change may be anywhere along it.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the notice names (from OpenStreetMap).`
-      : "The notice names no street or known place: not on the map."}</div>
-    <div class="lt">On stcp.pt: ${[link(p.url, "notice"), link(p.url_aviso, "PDF"), link(p.url_mapa, "map")].filter(Boolean).join(" · ")}</div>` : "";
+      : "The notice names no street or known place: not on the map.")}
+    ${srcLine(`On stcp.pt: ${[link(p.url, "notice"), link(p.url_aviso, "PDF"), link(p.url_mapa, "map")].filter(Boolean).join(" · ")}`)}` : "";
   // Metro works zone: project and progress, dates, the notice's text, where it was placed, the zone's page.
   const mt = layerName === METRO && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(METRO)}">${esc(p.projeto || "")}</span>
@@ -2063,30 +2091,30 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
       : p.data_fim ? `Until <b>${esc(fmtDate(p.data_fim))}</b>` : "No dates given"}${p.andamento === "Terminada" ? " · over, or no longer listed by Metro do Porto" : ""}</div>
     ${p.texto ? (p.texto.length > 600 ? `<p class="desc" style="white-space:pre-line">${esc(p.texto.slice(0, p.texto.lastIndexOf("\n", 600) > 200 ? p.texto.lastIndexOf("\n", 600) : 600))}</p><details><summary>The whole notice</summary><p class="desc" style="white-space:pre-line">${esc(p.texto.slice(p.texto.lastIndexOf("\n", 600) > 200 ? p.texto.lastIndexOf("\n", 600) : 600))}</p></details>`
       : `<p class="desc" style="white-space:pre-line">${esc(p.texto)}</p>`) : ""}
-    <div class="lt">${p.local === "cruzamento" ? `Placed where <b>${esc(p.rua).replace(" / ", "</b> and <b>")}</b> meet, the streets the zone is named after.`
+    ${whereLine(p.local === "cruzamento" ? `Placed where <b>${esc(p.rua).replace(" / ", "</b> and <b>")}</b> meet, the streets the zone is named after.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the zone names: the works may be anywhere along it.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the zone names (from OpenStreetMap).`
-      : "The zone names no street or known place: not on the map."}</div>
-    <div class="lt">On metrodoporto.pt: ${link(p.url, "the works zone")}</div>` : "";
+      : "The zone names no street or known place: not on the map.")}
+    ${srcLine(`On metrodoporto.pt: ${link(p.url, "the works zone")}`)}` : "";
   // Junta de Freguesia de Campanhã news: its section and date, the start of the text, where it is placed, the article.
   const jf = isJfNews(layerName) && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(layerName)}">${esc(p.categoria || "")}</span> ${esc(fmtDate(p.data_noticia))}</div>
     ${p.resumo ? `<p class="desc">${esc(p.resumo)}</p>` : ""}
-    <div class="lt">${p.local === "porta" ? `Placed at the address the news gives, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(p.local === "porta" ? `Placed at the address the news gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the news names most: it may be about anywhere on it.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the news names (from OpenStreetMap).`
-      : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the news names.`}</div>
-    <div class="lt">On ${esc(jfSite(p))}: ${link(p.url, "the news item")} · people's names are replaced by [name]</div>` : "";
+      : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the news names.`)}
+    ${srcLine(`On ${esc(jfSite(p))}: ${link(p.url, "the news item")} · people's names are replaced by [name]`)}` : "";
   // Campanhã parish assembly: the document's kind and meeting, the item, the sentence that names the street, where, the PDF.
   const ja = isJfAssembly(layerName) && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(layerName)}">${esc(tr(p.tipo || ""))}</span> Assembleia de Freguesia, ${esc(fmtDate(p.data_assembleia))}${p.mencoes > 1 ? ` · named ${p.mencoes} times` : ""}</div>
     ${p.assunto ? `<p class="desc"><b>Item:</b> ${esc(p.assunto)}</p>` : ""}
     ${p.excerto ? `<p class="desc said" style="white-space:pre-line">${esc(p.excerto)}</p>` : ""}
-    <div class="lt">${p.local === "porta" ? `Placed at the door number the text gives, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(p.local === "porta" ? `Placed at the door number the text gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the text names: it may be about anywhere on it.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the text names (from OpenStreetMap).`
-      : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the text names.`}</div>
-    <div class="lt">On ${esc(jfSite(p))}: ${link(p.url, esc(p.documento || "the document"))}${p.ocr ? " · a scanned document, read by OCR: words may be misread" : ""} · people's names are replaced by [name]</div>` : "";
+      : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the text names.`)}
+    ${srcLine(`On ${esc(jfSite(p))}: ${link(p.url, esc(p.documento || "the document"))}${p.ocr ? " · a scanned document, read by OCR: words may be misread" : ""} · people's names are replaced by [name]`)}` : "";
   // Turismo de Portugal: stage, type and class, size, the date of its opinion or licence, address, the source.
   const tu = layerName === TURISMO && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(TURISMO)}">${esc(tr(p.fase || ""))}</span> ${esc(tr(p.tipologia || ""))}${p.categoria ? ` · ${esc(p.categoria)}` : ""}</div>
@@ -2095,9 +2123,9 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.equipamentos ? `<div class="lt">Also: ${esc(p.equipamentos)}</div>` : ""}
     <div class="lt">${p.data_parecer_tdp ? `Favourable opinion from Turismo de Portugal on <b>${esc(fmtDate(p.data_parecer_tdp))}</b>${p.fase === "PIP favorável" ? " (prior information request: the project comes next)" : " (the architecture project: the licence and works come next)"}`
       : p.data_abertura ? `Licensed to open on <b>${esc(fmtDate(p.data_abertura))}</b>` : ""}</div>
-    ${p.morada ? `<div class="lt">${esc(p.morada)}</div>` : ""}
     ${p.exploradora ? `<div class="lt">Run by ${esc(p.exploradora)}</div>` : ""}
-    <div class="lt">Position as given by Turismo de Portugal · ${link("https://dadosabertos.turismodeportugal.pt/", "open data")}</div>` : "";
+    ${whereLine("Position as given by Turismo de Portugal.")}
+    ${srcLine(`From Turismo de Portugal's ${link("https://dadosabertos.turismodeportugal.pt/", "open data")}`)}` : "";
   // participa.pt consultation: type and status, its period, summary, the bodies, where it is placed, the page.
   const pt = layerName === PARTICIPA && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(PARTICIPA)}">${esc(tr(p.tipologia || ""))}</span>
@@ -2107,10 +2135,10 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.promotor ? `<div class="lt">Project by <b>${esc(p.promotor)}</b></div>` : ""}
     ${p.promotora_cp || p.coordenadora ? `<div class="lt">${[p.promotora_cp && `Consultation by ${esc(p.promotora_cp)}`, p.coordenadora && p.coordenadora !== p.promotora_cp && `licensing by ${esc(p.coordenadora)}`].filter(Boolean).join(" · ")}</div>` : ""}
     ${p.concelhos ? `<div class="lt">Covers ${esc(p.concelhos)}</div>` : ""}
-    <div class="lt">${p.local === "porta" ? `Placed at the address its title gives, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(p.local === "porta" ? `Placed at the address its title gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street it names: the project may cover a wider area.`
-      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, the place in Porto it names: the project may reach well beyond it.`}</div>
-    <div class="lt">On participa.pt: ${link(p.url, "the consultation and its documents")}</div>` : "";
+      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, the place in Porto it names: the project may reach well beyond it.`)}
+    ${srcLine(`On participa.pt: ${link(p.url, "the consultation and its documents")}`)}` : "";
   // Auctions: seller and status, what is sold, when and how, the prices, area, description, where, the source.
   const eur = (n) => (n == null ? "" : `${Math.round(n).toLocaleString("en-GB")} €`);
   const lo = layerName === LEILOES && p ? leilaoOpen(p) : false;
@@ -2132,23 +2160,23 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.aviso ? `<p class="desc">${esc(p.aviso)}</p>` : ""}
     ${p.descricao ? `<p class="desc">${esc(p.descricao)}</p>` : ""}
     ${p.destino ? `<div class="lt"><b>Use:</b> ${esc(p.destino)}</div>` : ""}
-    <div class="lt">${p.local === "fonte" ? `Position as given by e-leiloes.pt${p.morada ? ` (${esc(p.morada)})` : ""}.`
+    ${whereLine(p.local === "fonte" ? "Position as given by e-leiloes.pt."
       : p.local === "porta" ? `Placed at the door number the notice gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the notice gives: the property may be anywhere on it.`
-      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, the place the notice names.`}</div>
-    <div class="lt">${p.origem === "Venda judicial"
+      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, the place the notice names.`)}
+    ${srcLine(p.origem === "Venda judicial"
       ? `On e-leiloes.pt: ${link(p.url, "the sale, its photos and documents")} · a court-ordered sale (enforcement, insolvency or inventory); the owners' names are left out`
-      : `On cm-porto.pt: ${link(p.url, "the page")}${p.url_anuncio ? ` · ${link(p.url_anuncio, "the notice (PDF)")}` : ""}`}</div>` : "";
+      : `On cm-porto.pt: ${link(p.url, "the page")}${p.url_anuncio ? ` · ${link(p.url_anuncio, "the notice (PDF)")}` : ""}`)}` : "";
   // Alojamento Local: its type and size, when it was registered and opened, its register number, where it is placed.
   const AL_KIND_EN = { Apartamento: "Flat", Moradia: "House", Quartos: "Rooms", "Estabelecimento de hospedagem": "Guest house", Hostel: "Hostel" };
   const al = layerName === ALOJ && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(ALOJ)}">${esc(AL_KIND_EN[p.modalidade] || p.modalidade || "")}</span>${p.utentes ? ` up to <b>${esc(p.utentes)}</b> guests` : ""}</div>
     <div class="lt">Registered on <b>${esc(fmtDate(p.data_registo_al))}</b>${p.data_abertura_al ? ` · open to guests since <b>${esc(fmtDate(p.data_abertura_al))}</b>` : ""} · register no. ${esc(p.rnal ?? "")}</div>
-    <div class="lt">${p.local === "fonte" ? "Position as given by Turismo de Portugal."
+    ${whereLine(p.local === "fonte" ? "Position as given by Turismo de Portugal."
       : p.local === "porta" ? `Placed at the door number its address gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>: its door number is not in the city's door data.`
-      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>, an area its address names.`}</div>
-    <div class="lt">From Turismo de Portugal's ${link("https://dadosabertos.turismodeportugal.pt/", "open data")} (Registo Nacional de Alojamento Local) · the licence's name is left out: it is often its holder's</div>` : "";
+      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>, an area its address names.`)}
+    ${srcLine(`From Turismo de Portugal's ${link("https://dadosabertos.turismodeportugal.pt/", "open data")} (Registo Nacional de Alojamento Local) · the licence's name is left out: it is often its holder's`)}` : "";
   // Porto Vivo's homes for affordable rent: whose it is and where its draw is, the home and its rent, the
   // draw's dates, where it is placed, the draw's page and brochure.
   const m2 = (n) => `${Number(n).toLocaleString("en-GB")} m²`;
@@ -2162,10 +2190,10 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${pvExtras(p) ? `<div class="lt">${esc(pvExtras(p))}</div>` : ""}
     <div class="lt">Draw ${esc(p.sorteio ?? "")}: applications until <b>${esc(fmtDate(p.candidaturas_ate))}</b>${p.selecao_de ? ` · homes chosen <b>${esc(fmtDate(p.selecao_de))} – ${esc(fmtDate(p.selecao_ate))}</b>` : ""}${p.data_sorteio ? ` · drawn on <b>${esc(fmtDate(p.data_sorteio))}</b>` : ""}</div>
     ${p.sorteios_anteriores ? `<div class="lt">Also offered in draw${p.sorteios_anteriores.includes(",") ? "s" : ""} ${esc(p.sorteios_anteriores)}</div>` : ""}
-    <div class="lt">${p.local === "porta" ? `Placed at its door number, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(p.local === "porta" ? `Placed at its door number, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>: its door number is not in the city's door data.`
-      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>.`}</div>
-    <div class="lt">On portovivosru.pt: ${link(p.url, "the draw")}${p.url_brochura ? ` · ${link(p.url_brochura, "brochure (PDF)")}` : ""} · the rent is the most it costs: households with a subsidy pay less</div>` : "";
+      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>.`)}
+    ${srcLine(`On portovivosru.pt: ${link(p.url, "the draw")}${p.url_brochura ? ` · ${link(p.url_brochura, "brochure (PDF)")}` : ""} · the rent is the most it costs: households with a subsidy pay less`)}` : "";
   // Land given to the city: status, area and purpose, the works, the decisions there, where, the source.
   const ce = layerName === CEDENCIAS && p ? `
     <div class="lt"><span class="badge" style="background:${CED_STATE_COLOR[p.estado_cedencia] || "#94a3b8"}">${esc(tr(p.estado_cedencia || ""))}</span>
@@ -2177,23 +2205,23 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.finalidade ? `<div class="lt"><b>For:</b> ${esc(p.finalidade)}</div>` : ""}
     ${p.obra ? `<p class="desc">${esc(p.obra)}</p>` : ""}
     ${(p.decisoes || []).map(([m, k, d]) => `<div class="lt"><b>${esc(fmtMonth(m))}</b> · ${esc(k)}: ${esc(d)}</div>`).join("")}
-    <div class="lt">${p.local === "porta" ? `Placed at the door number the decision gives, on <b>${esc(p.rua)}</b>.`
+    ${whereLine(p.local === "porta" ? `Placed at the door number the decision gives, on <b>${esc(p.rua)}</b>.`
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the decision gives.`
-      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>, the place the decision names.`}</div>
-    <div class="lt">${p.via_cedencia && p.via_cedencia !== "Licenciamento" ? `From the Boletim Municipal: ${link(p.url_edital, "the notice")}` : `From the planning department's decisions: ${link(PARECERES_PAGE, "monthly summaries on cm-porto.pt")}`}</div>` : "";
+      : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>, the place the decision names.`)}
+    ${srcLine(p.via_cedencia && p.via_cedencia !== "Licenciamento" ? `From the Boletim Municipal: ${link(p.url_edital, "the notice")}` : `From the planning department's decisions: ${link(PARECERES_PAGE, "monthly summaries on cm-porto.pt")}`)}` : "";
   // Heritage: grade, the act (linked) and its date, the agency's page.
   const he = HERITAGE.includes(layerName) && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(layerName)}">${esc(tr(p.grau || ""))}</span>${p.categoria && layerName === PATRI && norm(p.categoria) !== norm(p.grau || "") ? ` ${esc(p.categoria)}` : ""}</div>
     ${p.diploma ? `<div class="lt">${p.grau === "Em vias de classificação" ? "Classification opened by" : "Classified by"} ${link(p.url_diploma, esc(p.diploma)) || esc(p.diploma)}</div>` : ""}
-    ${p.url ? `<div class="lt">On Património Cultural: ${link(p.url, "the building's record")}</div>` : ""}` : "";
+    ${p.url ? `${srcLine(`On Património Cultural: ${link(p.url, "the building's record")}`)}` : ""}` : "";
   const hz = (PMOU_LAYERS.includes(layerName) || layerName === PARECERES || layerName === DEMOLICOES || layerName === ACESSIVEL) ? heritageNote(layerName, id) : "";
   const key = itemKey(layerName, id), url = shareUrl(key);
   const acts = `<div class="acts"><button type="button" class="chip share" data-url="${esc(url)}" title="Copy the link to this item">${ICON_COPY}<span>Copy</span></button>${CAN_SHARE ? `<button type="button" class="chip webshare" data-url="${esc(url)}" data-title="${esc(labelOf(p, id))}" title="Share this item with another app">${ICON_SHARE}Share</button>` : ""}</div>`;
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${addressBox(layerName, p, x)}
-    ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${hz}${extra}${ageLine(p, layerName)}${detailsHtml(x)}${nearbyHtml(layerName, id)}<table>${rows}</table></div>`;
+    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${ageLine(p, layerName)}
+    ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -3764,6 +3792,7 @@ themeBtn.addEventListener("click", () => {
   if (currentBase === bases[was]) { map.removeLayer(currentBase); currentBase = bases[TH().base].addTo(map); currentBase.bringToBack(); }
   for (const l of restyle) l.setStyle(l.options.style);
   if (window.PMOU_BOUNDARY) drawMask(state.freg);
+  NEAR.shade?.setStyle(nearShadeStyle());
   highlight.eachLayer((l) => l.setStyle?.({ color: TH().mark }));
   for (const sw of document.querySelectorAll(".cons-sw[data-kind]")) sw.style.setProperty("--c", TH().cons[sw.dataset.kind]);
 });
