@@ -2432,7 +2432,7 @@ map.getPane("placeHl").style.pointerEvents = "none";
 let placeHl = null;
 const HL = "#22d3ee"; // cyan: the roads and studies are yellow
 // Exact positions (lib/shapes.js EXACT): at a door, or the source's own point for the address.
-const EXACT_LOCAL = new Set(["porta", "fonte"]);
+const EXACT_LOCAL = new Set(["porta", "fonte", "goporto"]); // goporto: a building only when its point is inside one (lib/shapes.js)
 // Layers whose points are their source's own, at the building (Turismo de Portugal's, the city's PIPs).
 const EXACT_LAYERS = new Set(["turismo", "pip_ativo"]);
 const isExact = (p, layer) => EXACT_LOCAL.has(p?.local) || (p?.local == null && EXACT_LAYERS.has(layer));
@@ -2484,12 +2484,10 @@ function drawPlace(p, k) {
     ? L.polygon(s.rings.map(swapLL), { ...opt, color: HL, weight: 3, opacity: 1, fillColor: HL, fillOpacity: 0.4 })
     : L.polyline(s.rings.map(swapLL), { ...opt, color: HL, weight: 7, opacity: 0.8, lineCap: "round" });
   const parish = p.sede_junta && PARISH_SHAPES.get(parishKey(p.lugar));
-  if (parish) {
-    placeHl = L.layerGroup([L.geoJSON(parish.geometry, { ...opt, style: () => area })]);
-    if (S.places?.[p.sede_junta]) placeHl.addLayer(building(S.places[p.sede_junta])); // and the Junta's building
-  }
+  // The parish only: the Junta is where the marker is put, not what the item is about.
+  if (parish) placeHl = L.geoJSON(parish.geometry, { ...opt, style: () => area });
   else if (p.local === "rua" && S.streets?.[p.rua]) placeHl = L.polyline(S.streets[p.rua].map(swapLL), { ...opt, color: HL, weight: 9, opacity: 0.7, lineCap: "round", lineJoin: "round" });
-  else if ((p.local === "bairro" || p.local === "lugar") && S.areas?.[p.lugar]) placeHl = L.polygon(S.areas[p.lugar].map(swapLL), area);
+  else if ((p.local === "bairro" || p.local === "lugar") && S.areas?.[p.lugar]) placeHl = L.polygon(S.areas[p.lugar].map((r) => [swapLL(r)]), area); // each ring its own polygon
   else if (p.local === "lugar" && S.places?.[p.lugar]) placeHl = building(S.places[p.lugar]);
   else if (isExact(p, layerOfKey(k)) && S.doors?.[k] != null) placeHl = building({ type: "area", rings: [S.blds[S.doors[k]]] });
   if (placeHl) placeHl.addTo(map);
