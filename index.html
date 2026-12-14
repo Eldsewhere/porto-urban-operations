@@ -300,6 +300,11 @@
   .bmew span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
   .bmew.closed span { opacity: .55; }
   .shovel.est span, .house.est span, .basew.est span, .bmew.est span { outline: 2px dashed var(--est-ring, #fff); outline-offset: 2px; }
+  /* placed at the parish's Junta de Freguesia: the parish is the only place the item names (lib/juntas.js) */
+  /* two dotted rings, close in and further out */
+  .shovel.jf-seat > span, .house.jf-seat > span, .basew.jf-seat > span, .bmew.jf-seat > span { position: relative; outline: 2px dotted var(--est-ring, #fff); outline-offset: 2px; }
+  .shovel.jf-seat > span::after, .house.jf-seat > span::after, .basew.jf-seat > span::after, .bmew.jf-seat > span::after {
+    content: ""; position: absolute; inset: -9px; border: 2px dotted var(--est-ring, #fff); border-radius: 50%; pointer-events: none; }
   .sw.idl-sw { border-radius: 50%; }
   /* A row's swatch drawn as its map marker, small: the glyph on the layer's disc. */
   .sw.icon-sw { width: 16px; height: 16px; margin: 0 -2px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
@@ -538,6 +543,7 @@ const HIDDEN_FIELDS = new Set(["url_diploma", "grau", // heritage: said at the t
   "data_publicacao_sorteio", "candidaturas_ate", "selecao_de", "selecao_ate", "data_sorteio", "url_brochura", // Porto Vivo homes: likewise
   "tipo_artigo", "data_artigo", "ano_publico", // Público: said at the top of the popup / its Kind and Year filters
   "tema_portopt", "data_portopt", "ano_portopt", // porto.pt: likewise (Topic and Year)
+  "sede_junta", "morada_junta", // placed at its parish's Junta de Freguesia: said in its own line (lib/juntas.js)
   "estado_loja", "ano_abertura", "primeiro_visto", "encerrado_visto", "edicao_lista", "url_lista", // Porto de Tradição: likewise
   "demolicao"]); // decisions with a demolition: said at the top of the popup
 const DATE_NAMES = {
@@ -2014,6 +2020,9 @@ const CAN_SHARE = typeof navigator.share === "function";
 const ICON_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const ICON_SRC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 const whereLine = (html) => `<div class="lt meta where">${ICON_PIN}<span>${html}</span></div>`;
+// An item moved to its parish's Junta de Freguesia (lib/juntas.js): its layer's own "Placed …" line gives way to this one.
+const juntaWhere = (p, html) => !p?.sede_junta ? html : html.replace(/<div class="lt meta where">[\s\S]*?<\/span><\/div>/g, "")
+  + whereLine(`<span class="badge" style="background:#64748b">Parish</span> The parish is the only place it names: placed at the <b>${esc(p.sede_junta)}</b> (${esc(p.morada_junta || "")}), with a double dotted ring.`);
 const srcLine = (html) => `<div class="lt meta src">${ICON_SRC}<span>${html}</span></div>`;
 // The source of the layers whose popup says none of its own.
 const LAYER_SOURCE = (n) => PMOU_LAYERS.includes(n) || n === "Estud_proj" ? `On the city's map of urban operations (PMOU): <a href="${esc(D.source)}" target="_blank" rel="noopener">websig.cm-porto.pt</a>`
@@ -2284,7 +2293,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${ageLine(p, layerName)}
-    ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -2415,6 +2424,76 @@ function goBack() {
 }
 // The popup's content was (re)drawn: add the Back button, move it to the sheet on mobile,
 // put the item shown into the address bar.
+// ---------- where an estimated item is ----------
+// While the popup of an item placed by street, bairro or parish is open, that street (its OpenStreetMap
+// lines, site/shapes.js), bairro or parish (site/boundary.js) is drawn in cyan under the markers.
+map.createPane("placeHl").style.zIndex = 610; // above the data canvas, below restrictions (620) and markers
+map.getPane("placeHl").style.pointerEvents = "none";
+let placeHl = null;
+const HL = "#22d3ee"; // cyan: the roads and studies are yellow
+// Exact positions (lib/shapes.js EXACT): at a door, or the source's own point for the address.
+const EXACT_LOCAL = new Set(["porta", "fonte"]);
+// Layers whose points are their source's own, at the building (Turismo de Portugal's, the city's PIPs).
+const EXACT_LAYERS = new Set(["turismo", "pip_ativo"]);
+const isExact = (p, layer) => EXACT_LOCAL.has(p?.local) || (p?.local == null && EXACT_LAYERS.has(layer));
+const layerOfKey = (k) => (k || "").split(":")[0];
+const swapLL = (line) => line.map(([x, y]) => [y, x]);
+function clearPlaceHl() { placeWanted = null; if (placeHl) { placeHl.remove(); placeHl = null; } }
+// The same on hover, while no popup is open. A short wait before drawing (and before clearing, so
+// moving from one marker to the next on the same street does not blink): sweeping the mouse across
+// a crowded area draws only where it stops.
+let hoverT = null;
+function hoverPlace(p, k) {
+  if (curPopup || !hasPlace(p, layerOfKey(k)) || isExact(p, layerOfKey(k))) return; // a door's building is always drawn
+  clearTimeout(hoverT);
+  hoverT = setTimeout(() => { if (!curPopup) drawPlace(p, k); }, 120);
+}
+function unhoverPlace() {
+  if (curPopup) return;
+  clearTimeout(hoverT);
+  hoverT = setTimeout(() => { if (!curPopup) clearPlaceHl(); }, 150);
+}
+function showPlaceOf(key) {
+  const i = key ? key.indexOf("-") : -1;
+  const k = i > 0 ? `${key.slice(0, i)}:${key.slice(i + 1)}` : "";
+  drawPlace(byKey.get(k)?.f?.properties, k);
+}
+const hasPlace = (p, layer) => p && (p.sede_junta || p.local === "rua" || p.local === "bairro" || p.local === "lugar" || isExact(p, layer));
+// k: the item's "layer:id" (an item at a door: the building that door is in, site/shapes.js).
+// site/shapes.js (about 3 MB: streets, areas, buildings) is loaded after the map is up, not before it.
+let shapesLoad = null, placeWanted = null;
+const loadShapes = () => shapesLoad ??= new Promise((ok) => {
+  const sc = document.createElement("script");
+  sc.src = "shapes.js";
+  sc.onload = sc.onerror = () => ok();
+  document.head.append(sc);
+});
+function drawPlace(p, k) {
+  clearTimeout(hoverT);
+  clearPlaceHl();
+  if (!hasPlace(p, layerOfKey(k))) return;
+  if (!window.PMOU_SHAPES) {
+    const want = placeWanted = {};
+    loadShapes().then(() => { if (placeWanted === want && window.PMOU_SHAPES) drawPlace(p, k); });
+    return;
+  }
+  const S = window.PMOU_SHAPES || {}, opt = { pane: "placeHl", interactive: false };
+  const area = { ...opt, color: HL, weight: 3, opacity: 0.9, dashArray: "6 4", fillColor: HL, fillOpacity: 0.12 };
+  // A named place's own outline (a building, its grounds, a square: OpenStreetMap), drawn stronger.
+  const building = (s) => s.type === "area"
+    ? L.polygon(s.rings.map(swapLL), { ...opt, color: HL, weight: 3, opacity: 1, fillColor: HL, fillOpacity: 0.4 })
+    : L.polyline(s.rings.map(swapLL), { ...opt, color: HL, weight: 7, opacity: 0.8, lineCap: "round" });
+  const parish = p.sede_junta && PARISH_SHAPES.get(parishKey(p.lugar));
+  if (parish) {
+    placeHl = L.layerGroup([L.geoJSON(parish.geometry, { ...opt, style: () => area })]);
+    if (S.places?.[p.sede_junta]) placeHl.addLayer(building(S.places[p.sede_junta])); // and the Junta's building
+  }
+  else if (p.local === "rua" && S.streets?.[p.rua]) placeHl = L.polyline(S.streets[p.rua].map(swapLL), { ...opt, color: HL, weight: 9, opacity: 0.7, lineCap: "round", lineJoin: "round" });
+  else if ((p.local === "bairro" || p.local === "lugar") && S.areas?.[p.lugar]) placeHl = L.polygon(S.areas[p.lugar].map(swapLL), area);
+  else if (p.local === "lugar" && S.places?.[p.lugar]) placeHl = building(S.places[p.lugar]);
+  else if (isExact(p, layerOfKey(k)) && S.doors?.[k] != null) placeHl = building({ type: "area", rings: [S.blds[S.doors[k]]] });
+  if (placeHl) placeHl.addTo(map);
+}
 function afterPopupContent(popup) {
   const content = popup.getElement()?.querySelector(".leaflet-popup-content");
   if (!content) return;
@@ -2431,6 +2510,7 @@ function afterPopupContent(popup) {
     sheetBody.scrollTop = 0;
   }
   if (key) { openItem = key; syncUrl(); }
+  showPlaceOf(key);
 }
 map.on("popupopen", (e) => {
   curPopup = e.popup;
@@ -2442,6 +2522,8 @@ map.on("popupclose", (e) => {
   if (curPopup === e.popup) { curPopup = null; openCluster = null; }
   if (!navigating) { navStack.length = 0; for (const m of clusters) m.page = 0; }
   sheetBody.replaceChildren();
+  clearTimeout(hoverT);
+  clearPlaceHl();
   map.getContainer().classList.remove("pop-open");
   openItem = null; syncUrl();
 });
@@ -2553,7 +2635,14 @@ const byKey = new Map();
 const groups = {};
 for (const layer of D.layers) groups[layer.name] = L.featureGroup().addTo(map);
 // A point item's marker: its layer's icon (with its badge), else a dot.
-const markerFor = (layer, f, ll) => layer.name === GOPORTO
+// Items whose only place is a parish, gathered at its Junta de Freguesia: their marker gets a double dotted ring.
+const markerFor = (layer, f, ll) => {
+  const m = layerMarker(layer, f, ll);
+  const o = f.properties?.sede_junta && m.options?.icon?.options;
+  if (o) m.options.icon = L.divIcon({ ...o, className: `${o.className || ""} jf-seat`.trim() });
+  return m;
+};
+const layerMarker = (layer, f, ll) => layer.name === GOPORTO
     ? L.marker(ll, { pane: "shovels", icon: shovelIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true, zIndexOffset: 1000 })
     : layer.name === PIP
     ? L.marker(ll, { pane: "pips", icon: pipIcon(), title: hoverTitle(layer.name, f), riseOnHover: true })
@@ -2622,6 +2711,7 @@ function addEntries(layer, feats) {
     const named = f.properties.freguesia ? parishKey(f.properties.freguesia) : "";
     e.parish = named && (PARISH_SHAPES.has(named) || !PARISH_SHAPES.size) ? named : parishAt(e.center);
     lf.entry = e;
+    if (hasPlace(f.properties, layer.name) && !isExact(f.properties, layer.name)) lf.on("mouseover", () => hoverPlace(f.properties, `${layer.name}:${f.id}`)).on("mouseout", unhoverPlace);
     entries.push(e);
     byKey.set(`${layer.name}:${f.id}`, e);
     added.push(e);
@@ -2671,6 +2761,8 @@ function clusterize(shown) {
     const m = L.marker(at, { ...first.lf.options, title: `${members.length} items${where ? ` on ${where}` : " here"}`,
       icon: L.divIcon({ ...io, html: `${io.html || ""}<b class="cnt">${members.length}</b>` }) });
     Object.assign(m, { members, where, page: 0 });
+    // A group on one street (or place): hovering it shows that street, as its items' popups do.
+    if (hasPlace(first.f.properties, first.layer.name) && !isExact(first.f.properties, first.layer.name)) m.on("mouseover", () => hoverPlace(first.f.properties, `${first.layer.name}:${first.f.id}`)).on("mouseout", unhoverPlace);
     m.bindPopup(() => clusterHtml(m), { maxWidth: 360 });
     for (const e of members) clusterOf.set(e, m);
     clusters.push(m);
@@ -3435,6 +3527,36 @@ function drawCedAreas(shown) {
   }
 }
 
+// The buildings items at an exact door are in (site/shapes.js, OpenStreetMap): always drawn, in the
+// colour of the first shown item there, under the markers; redrawn with the filters, from zoom 15.
+map.createPane("doorBld").style.zIndex = 390; // below the data canvas (400)
+map.getPane("doorBld").style.pointerEvents = "none";
+const doorBlds = L.layerGroup().addTo(map), doorBldRenderer = L.canvas({ pane: "doorBld" });
+const DOOR_BLD_ZOOM = 15;
+const doorBldZoom = () => { map.getPane("doorBld").style.display = map.getZoom() >= DOOR_BLD_ZOOM ? "" : "none"; };
+map.on("zoomend moveend viewreset", doorBldZoom); // also once the first view is set (no zoom change then)
+doorBldZoom();
+// A dark layer colour (the bulletin's slate) mixed with white, to show on the dark map.
+const bldColor = (hex) => {
+  const n = parseInt(hex.slice(1), 16), rgb = [n >> 16, (n >> 8) & 255, n & 255];
+  const lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255;
+  if (!/^#[0-9a-f]{6}$/i.test(hex) || lum > 0.35) return hex;
+  return `rgb(${rgb.map((v) => Math.round(v + (255 - v) * 0.45)).join(",")})`;
+};
+function drawDoorBuildings(shown) {
+  const S = window.PMOU_SHAPES;
+  if (!S) { loadShapes().then(() => window.PMOU_SHAPES && drawDoorBuildings(lastShown)); return; }
+  doorBlds.clearLayers();
+  const done = new Set();
+  for (const e of shown) {
+    const i = isExact(e.f.properties, e.layer.name) ? S.doors?.[`${e.layer.name}:${e.f.id}`] : null;
+    if (i == null || done.has(i)) continue;
+    done.add(i);
+    const c = bldColor(featColor(e.layer.name, e.f.properties));
+    L.polygon(swapLL(S.blds[i]), { pane: "doorBld", renderer: doorBldRenderer, interactive: false, color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: 0.35 }).addTo(doorBlds);
+  }
+}
+
 function applyFilters() {
   const shown = [];
   for (const g of Object.values(groups)) g.clearLayers();
@@ -3444,6 +3566,7 @@ function applyFilters() {
   }
   clusterize(shown); // adds them to the map
   drawCedAreas(shown);
+  drawDoorBuildings(shown);
   const perLayer = updateFacetCounts();
   for (const k of Object.keys(state.upcoming)) { // what each Upcoming checkbox shows, or would show
     const el = $(`#upc-n-${k}`);
@@ -3670,7 +3793,8 @@ function symbolKey(layerName, id, p) {
     for (const el of marks(ic.html)) { rows.push([el.outerHTML, el.title]); extra.push(el.outerHTML); }
     if (/\bclosed\b/.test(cls)) rows.push(["", FADED[layerName] || "Faded: refused, closed, lapsed or over"]);
     if (/\btender\b/.test(cls)) rows.push(["", "Striped: a tender, no contract signed yet"]);
-    if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated"]);
+    if (/\bjf-seat\b/.test(cls)) rows.push(["", "Double dotted ring: the parish is the only place it names; placed at its Junta de Freguesia"]);
+    else if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated"]);
   }
   // An outline's fill: strong when its date is in the Recent period, nearly transparent when older (styleFor).
   else if (!isRestriction(layerName) && layerName !== PATRI && f.geometry) {
