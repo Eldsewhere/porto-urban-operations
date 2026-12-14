@@ -384,6 +384,8 @@
     .pop .desc { max-width: none; }
     .leaflet-popup { display: none; }
     #map.pop-open .sheet { display: block; }
+    /* the popup sheet a little see-through: the map shows faintly behind */
+    .sheet { background: color-mix(in srgb, var(--bg) 85%, transparent); }
     header { padding-top: 2px; }
     #minBtn { top: 0; }
     header h1 { padding-right: 80px; }
