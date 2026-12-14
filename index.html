@@ -536,6 +536,8 @@ const HIDDEN_FIELDS = new Set(["url_diploma", "grau", // heritage: said at the t
   "rnal", "modalidade_al", "utentes", "data_registo_al", "data_abertura_al", // Alojamento Local: said at the top of the popup
   "programa", "area_privativa", "area_dependente", "mobilado", "cozinha_equipada", "elevador", "garagem", "renda", "sorteio", "sorteios_anteriores",
   "data_publicacao_sorteio", "candidaturas_ate", "selecao_de", "selecao_ate", "data_sorteio", "url_brochura", // Porto Vivo homes: likewise
+  "tipo_artigo", "data_artigo", "ano_publico", // Público: said at the top of the popup / its Kind and Year filters
+  "tema_portopt", "data_portopt", "ano_portopt", // porto.pt: likewise (Topic and Year)
   "estado_loja", "ano_abertura", "primeiro_visto", "encerrado_visto", "edicao_lista", "url_lista", // Porto de Tradição: likewise
   "demolicao"]); // decisions with a demolition: said at the top of the popup
 const DATE_NAMES = {
@@ -553,6 +555,8 @@ const DATE_NAMES = {
   data_consulta: "public consultation opened",
   data_leilao: "put up for auction", data_fim_leilao: "auction closed",
   data_cedencia: "latest planning decision there",
+  data_artigo: "published by Público",
+  data_portopt: "published on porto.pt",
   primeiro_visto: "first seen in the city's Porto de Tradição list", encerrado_visto: "first seen closed in the city's list",
 };
 const GOPORTO = "goporto";
@@ -590,6 +594,14 @@ const HERITAGE = [PATRI];
 // layer like the heritage one (Recent Only leaves it alone); closed ones faded.
 const TRADICAO = "tradicao";
 const TRADICAO_PAGE = "https://atividadeseconomicas.cm-porto.pt/comercio/porto-de-tradicao";
+// Público's local news from Porto: headline, date and link only (see lib/publico.js), placed by the
+// street the headline and lead name most.
+const PUBLICO = "publico";
+const PUBLICO_PAGE = "https://www.publico.pt/local/porto";
+// porto.pt ("Porto."), the city's news: headline, date, topic and link only (see lib/portopt.js), placed
+// by the street its text names most.
+const PORTOPT = "portopt";
+const PORTOPT_PAGE = "https://www.porto.pt/pt/noticias";
 const PARECERES_PAGE = "https://www.cm-porto.pt/informacoes-urbanisticas/sintese-pareceres-empreendimentos-imobiliarios-projetos-ja-construidos-ou-aprovados";
 // Shovel colour per GO Porto status (goporto.pt's states), and one for works that
 // goporto.pt publishes without a position, placed by hand (goporto/locations.json).
@@ -828,6 +840,9 @@ const NEWS_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="t
 const jfcIcon = (p, layer = JFC) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" || p.local === "bairro" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(layer)}">${NEWS_SVG}</span>` });
+// Público's local news: the same newspaper on the layer's slate disc; dashed ring when placed by street or area.
+const publicoIcon = (p) => jfcIcon(p, PUBLICO);
+const portoptIcon = (p) => jfcIcon(p, PORTOPT); // porto.pt: likewise, on the city's blue
 // Campanhã parish assembly: a speech bubble on the layer's rust disc; dashed ring when placed by street or bairro.
 const SPEECH_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
   + '<path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 17h-9l-5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 5z" fill="#fff"/>'
@@ -1010,7 +1025,7 @@ const pipIcon = () => L.divIcon({ className: "pip", iconSize: [22, 22], iconAnch
 const iconSw = (color, glyph, extra = "") => `<span class="sw icon-sw${extra}" style="background:${color}">${glyph}</span>`;
 const layerGlyph = (n) => n === PIP ? INFO_SVG : n === DOMUS ? BLOCK_SVG : n === STCP ? BUS_SVG : n === METRO ? "M" : n === BME ? NOTICE_SVG
   : n === DR ? SEAL_SVG : n === PARECERES ? PAR_TICK : isJfNews(n) ? NEWS_SVG : isJfAssembly(n) ? SPEECH_SVG + jfBadge(n) : n === TURISMO ? BED_SVG
-  : n === PARTICIPA ? MEGA_SVG : n === LEILOES ? GAVEL_SVG : n === CEDENCIAS ? PLOT_SVG : n === DEMOLICOES ? DEMO_SVG : n === ACESSIVEL ? AFF_SVG : n === DESAF ? DESAF_SVG : n === PORTOVIVO ? PV_SVG : n === ALOJ ? AL_SVG : n === TRADICAO ? SHOP_SVG : null;
+  : n === PARTICIPA ? MEGA_SVG : n === LEILOES ? GAVEL_SVG : n === CEDENCIAS ? PLOT_SVG : n === DEMOLICOES ? DEMO_SVG : n === ACESSIVEL ? AFF_SVG : n === DESAF ? DESAF_SVG : n === PORTOVIVO ? PV_SVG : n === ALOJ ? AL_SVG : n === TRADICAO ? SHOP_SVG : n === PUBLICO || n === PORTOPT ? NEWS_SVG : null;
 const shovelIcon = (p) => L.divIcon({
   className: p.localizacao_estimada ? "shovel est" : "shovel", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10], // as the house and € markers
   html: `<span style="background:${gpColor(p.estado)}">${SHOVEL_SVG}${pBadge(GOPORTO, p)}</span>`,
@@ -1061,6 +1076,8 @@ const LAYER_EN = {
   acessivel: "Decisions about affordable housing",
   portovivo: "Porto Vivo: homes for affordable rent",
   tradicao: "Porto de Tradição: historic shops",
+  publico: "Público: Porto local news",
+  portopt: "Porto.: the city's news",
   desafetacoes: "Land leaving the public domain (Boletim Municipal)",
 };
 const FIELD_EN = {
@@ -1199,6 +1216,8 @@ const VALUE_EN = {
   "Prevenção de Acidentes Graves": "Major accident prevention", "Instrumentos de Gestão Territorial": "Land-use plan",
   "Deferido": "Approved", "Indeferido": "Refused", "Extinto": "Closed (lapsed, unpaid or withdrawn)", "Arquivado": "Archived", "Caducado": "Lapsed",
   "Em atividade": "Open", // Porto de Tradição (its Closed is the shared "Encerrado")
+  "Urbanismo": "Planning", "Mobilidade": "Mobility", "Habitação": "Housing", "Ambiente": "Environment", "Economia": "Economy", // porto.pt's topics
+  "Notícia": "News", "Opinião": "Opinion", "Reportagem": "Feature", "Entrevista": "Interview", "Perfil": "Profile", "Análise": "Analysis", "Crónica": "Column", // Público's kinds of article
 };
 const PHRASES_EN = [
   [/(\d) dias\b/g, "$1 days"], [/\+ ?IVA/g, "+ VAT"], [/\(valor de adjudicação\)/gi, "(contract award value)"],
@@ -2233,6 +2252,22 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     <div class="lt"><span class="badge" style="background:${layerColor(layerName)}">${esc(tr(p.grau || ""))}</span>${p.categoria && layerName === PATRI && norm(p.categoria) !== norm(p.grau || "") ? ` ${esc(p.categoria)}` : ""}</div>
     ${p.diploma ? `<div class="lt">${p.grau === "Em vias de classificação" ? "Classification opened by" : "Classified by"} ${link(p.url_diploma, esc(p.diploma)) || esc(p.diploma)}</div>` : ""}
     ${p.url ? `${srcLine(`On Património Cultural: ${link(p.url, "the building's record")}`)}` : ""}` : "";
+  // Público: the kind of article and its date, where it is placed, the link (the headline is the popup's title).
+  const pu = layerName === PUBLICO && p ? `
+    <div class="lt"><span class="badge" style="background:${layerColor(PUBLICO)}">${esc(tr(p.tipo_artigo || ""))}</span> ${esc(fmtDate(p.data_artigo))}</div>
+    ${whereLine(p.local === "porta" ? `Placed at the door number the article gives, on <b>${esc(p.rua)}</b>.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the article names most: it may be about anywhere on it.`
+      : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the article names (from OpenStreetMap).`
+      : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the article names.`)}
+    ${srcLine(`On publico.pt: ${link(p.url, "read the article")} · only the headline is shown here`)}` : "";
+  // porto.pt: the topic and date, where it is placed, the link (the headline is the popup's title).
+  const po = layerName === PORTOPT && p ? `
+    <div class="lt"><span class="badge" style="background:${layerColor(PORTOPT)}">${esc(tr(p.tema_portopt || ""))}</span> ${esc(fmtDate(p.data_portopt))}</div>
+    ${whereLine(p.local === "porta" ? `Placed at the door number the news gives, on <b>${esc(p.rua)}</b>.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the news names most: it may be about anywhere on it.`
+      : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the news names (from OpenStreetMap).`
+      : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the news names.`)}
+    ${srcLine(`On porto.pt: ${link(p.url, "read the news")} · only the headline is shown here`)}` : "";
   // Porto de Tradição: open or closed, the year it opened, where it is placed, the city's list.
   const td = layerName === TRADICAO && p ? `
     <div class="lt"><span class="badge" style="background:${p.estado_loja === "Encerrado" ? "#94a3b8" : layerColor(TRADICAO)}">${esc(tr(p.estado_loja || ""))}</span>
@@ -2249,7 +2284,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${ageLine(p, layerName)}
-    ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -2558,6 +2593,10 @@ const markerFor = (layer, f, ll) => layer.name === GOPORTO
     ? L.marker(ll, { pane: "bmew", icon: cedenciaIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === LEILOES
     ? L.marker(ll, { pane: "bmew", icon: leilaoIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
+    : layer.name === PORTOPT
+    ? L.marker(ll, { pane: "bmew", icon: portoptIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
+    : layer.name === PUBLICO
+    ? L.marker(ll, { pane: "bmew", icon: publicoIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === TRADICAO
     ? L.marker(ll, { pane: "bmew", icon: tradIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : L.circleMarker(ll, { radius: 5 });
@@ -2748,6 +2787,10 @@ const FACETS = [
   { field: "tipologia", title: "Type", layers: [PARTICIPA], icon: (v) => PARTICIPA_TYPE_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(PARTICIPA)}">${badgeSvg(PARTICIPA_TYPE_PATHS[v])}</span>` : "" },
   { field: "grau", title: "Grade", layers: [PATRI] },
   { field: "estado_loja", title: "Status", layers: [TRADICAO] },
+  { field: "tipo_artigo", title: "Kind", layers: [PUBLICO] },
+  { field: "ano_publico", title: "Year", layers: [PUBLICO] },
+  { field: "tema_portopt", title: "Topic", layers: [PORTOPT] },
+  { field: "ano_portopt", title: "Year", layers: [PORTOPT] },
   { field: "pedido_ced", title: "Request", layers: [CEDENCIAS], value: cedRequest, has: () => true, // the kind of request it came with, or a donation or swap
     icon: (v) => cedRequestPath(v) ? `<span class="sw icon-sw use-sw" style="background:${layerColor(CEDENCIAS)}">${badgeSvg(cedRequestPath(v))}</span>` : "" },
   { field: "finalidade_ced", title: "For", layers: [CEDENCIAS], value: (p) => cedPurpose(p.finalidade), has: (p) => "pedido_tipo" in p, // what the land is for, when the request says
@@ -2827,7 +2870,7 @@ setFacetValues();
 const facetOk = (layerName, p) => FACETS.every((fc) => !inFacet(fc, layerName, p) || !state.off[fc.field].has(facetVal(p, fc)));
 // Sidebar sections: each source's layers, then its sub-filters, all sorted A-Z.
 const SECTIONS = [
-  { title: "PMOU: urban planning", key: "pmou-urban-planning", url: D.source, layers: (n) => !n.startsWith("transito") && n !== GOPORTO && n !== DOMUS && n !== BASE && n !== BME && n !== DR && n !== STCP && n !== METRO && n !== PARECERES && n !== JFC && n !== JFA && n !== JFB && n !== JFBA && !isJfAssembly(n) && n !== TURISMO && n !== PARTICIPA && n !== LEILOES && n !== CEDENCIAS && n !== DEMOLICOES && n !== ACESSIVEL && n !== PORTOVIVO && n !== ALOJ && n !== DESAF && !HERITAGE.includes(n) && n !== TRADICAO },
+  { title: "PMOU: urban planning", key: "pmou-urban-planning", url: D.source, layers: (n) => !n.startsWith("transito") && n !== GOPORTO && n !== DOMUS && n !== BASE && n !== BME && n !== DR && n !== STCP && n !== METRO && n !== PARECERES && n !== JFC && n !== JFA && n !== JFB && n !== JFBA && !isJfAssembly(n) && n !== TURISMO && n !== PARTICIPA && n !== LEILOES && n !== CEDENCIAS && n !== DEMOLICOES && n !== ACESSIVEL && n !== PORTOVIVO && n !== ALOJ && n !== DESAF && !HERITAGE.includes(n) && n !== TRADICAO && n !== PUBLICO && n !== PORTOPT },
   { title: "GO Porto: public works", key: "go-porto", url: "https://goporto.pt/", layers: (n) => n === GOPORTO },
   { title: "CM Porto: traffic restrictions", key: "traffic-restrictions", url: "https://transito.cm-porto.pt/", layers: (n) => n.startsWith("transito") },
   { title: "Domus Social: housing works", key: "domus-social", url: "https://domussocial.pt/bairros-lista", layers: (n) => n === DOMUS },
@@ -2848,13 +2891,15 @@ const SECTIONS = [
   { title: "Leilões: property auctions", key: "leiloes-property-auctions", url: "https://www.e-leiloes.pt/", layers: (n) => n === LEILOES },
   { title: "STCP: bus service changes", key: "stcp-bus-service-changes", url: "https://stcp.pt/pt/viajar/alteracoes-de-servico", layers: (n) => n === STCP },
   { title: "Metro do Porto: works zones", key: "metro-do-porto-works-zones", url: "https://novaslinhas.metrodoporto.pt/", layers: (n) => n === METRO },
+  // News: the city's own (porto.pt) and Público's local news, a row each, each with its own filters under it.
+  { title: "News", key: "news-2024", note: "Since 2024", layers: (n) => n === PORTOPT || n === PUBLICO },
   { title: "Porto de Tradição: historic shops", key: "porto-de-tradicao", url: TRADICAO_PAGE, layers: (n) => n === TRADICAO },
   { title: "Património: classified heritage", key: "heritage-patrimonio-cultural", url: "https://geo.patrimoniocultural.gov.pt/", layers: (n) => HERITAGE.includes(n) },
 ];
 const byTitle = (a, b) => (LAYER_SHORT[a.name] ?? a.title).localeCompare(LAYER_SHORT[b.name] ?? b.title, "pt");
 // Sidebar names where the section heading already says what they are (popups keep the full name).
 const LAYER_SHORT = { transito: "Public works", transito_part: "Private works", domus: "Works", bme: "Notices", jfcampanha: "Campanhã: news", jfcassembleia: "Campanhã", jfbonfim: "Bonfim: news", jfbassembleia: "Bonfim", jflassembleia: "Lordelo do Ouro e Massarelos", jfpassembleia: "Paranhos", jfchassembleia: "Centro Histórico", turismo: "Hotels", participa: "Consultations", leiloes: "Auctions", cedencias: "Land entering the public domain", demolicoes: "Includes demolition", acessivel: "Affordable housing", desafetacoes: "Land leaving the public domain",
-  patrimonio: "Classified heritage", acessivel: "Planning decisions", alojamento_local: "Alojamento Local", portovivo: "Porto Vivo: homes in its draws", tradicao: "Historic shops" }; // BASE has status rows instead
+  patrimonio: "Classified heritage", acessivel: "Planning decisions", alojamento_local: "Alojamento Local", portovivo: "Porto Vivo: homes in its draws", tradicao: "Historic shops", publico: "Público: local news", portopt: "Porto.: the city's news" }; // BASE has status rows instead
 // Icons' hover text, now that the checkboxes are known: the checkbox it is under · label · date
 // (the section's main row: a stage, a status, a kind; else its layer's row).
 const ROW_FACET = { [GOPORTO]: GP_STATUS_FACET, [BASE]: BASE_BODY_FACET, [BME]: BME_STAGE_FACET, [DR]: DR_KIND_FACET, [STCP]: STCP_REASON_FACET,
@@ -3128,7 +3173,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
