@@ -156,6 +156,8 @@
   .facet summary::-webkit-details-marker { display: none; }
   .facet summary::before { content: "▸"; color: var(--muted); width: 10px; }
   .facet[open] summary::before { content: "▾"; }
+  .facet .due-note { padding: 3px 0 0 4px; font-size: 12px; color: var(--muted); }
+  .facet .due-note a { color: var(--accent); cursor: pointer; }
   .facet summary .hid { font-weight: 400; color: var(--modified); font-size: 12px; }
   .facet summary .all { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--muted); }
   .facet summary .all a { color: var(--accent); cursor: pointer; text-decoration: none; }
@@ -1111,7 +1113,7 @@ const FIELD_EN = {
   num_titulo: "permit no.", rev_pip: "PIP revised", tipo_pip: "PIP type", cod_sig: "GIS code",
   data_entrada: "entry date", desc_tipo_proc: "procedure", area_implant: "footprint area (m²)",
   atc: "total built area (m²)", cercea: "building height (m)", data_emissao: "issue date",
-  pisos_abaixo_csol: "floors below ground", pisos_acima_csol: "floors above ground", prazo: "deadline",
+  pisos_abaixo_csol: "floors below ground", pisos_acima_csol: "floors above ground", prazo: "time given for the works (days)",
   volum_constr: "built volume (m³)", abc: "gross built area (m²)", atc_loteamento: "total built area (m²)",
   atimpl: "footprint area (m²)", att: "total land area (m²)", fogos: "dwellings", n_lotes: "plots",
   vtc: "total built volume (m³)", created_date: "created", created_user: "created by",
@@ -1231,7 +1233,7 @@ const VALUE_EN = {
   // decisions with a demolition: what it is for
   "Demolição": "Demolition permit", "Construção nova": "To build anew", "Ampliação ou alteração": "To extend or alter", "Outra obra": "Other works",
   "Certificada": "Handover certified", "Prevista": "Planned", "Recusada ou caducada": "Refused or lapsed", "Aprovada pela Câmara": "Approved by the council",
-  "Licenciamento": "Handover with a permit", "Doação": "Donation", "Permuta": "Swap",
+  "Doação": "Donation", "Permuta": "Swap",
   // heritage: grades
   "Monumento nacional": "National monument", "Interesse público": "Public interest", "Interesse municipal": "Municipal interest",
   "Em vias de classificação": "Being classified", "Classificado": "Classified", "Em Vias de Classificação": "Being classified",
@@ -1310,6 +1312,41 @@ const ageBadge = (p, layerName) => { const a = ageOf(p); return a ? ageBadgeHtml
 const ageLine = (p, layerName) => {
   const a = ageOf(p);
   return a ? `<div class="lt">Active for ${a.days.toLocaleString()} day${a.days === 1 ? "" : "s"}, since ${esc(fmtDate(a.since))} (${esc(DATE_NAMES[a.field] || a.field)})</div>` : "";
+};
+
+// Building permits: the day the time given for the works ("prazo", in days from the permit's issue) runs out.
+// The city's map does not say when a permit was extended, so it is the original deadline.
+const PERMITS = "obras_emcurso";
+const DUE_SOON = 90;
+const DUE_YEAR = "Past by over a year", DUE_PAST = "Past by up to a year", DUE_NEAR = `Runs out within ${DUE_SOON} days`, DUE_LATER = "Still running";
+const DUE_ORDER = [DUE_YEAR, DUE_PAST, DUE_NEAR, DUE_LATER];
+const DUE_COLOR = { [DUE_YEAR]: "#b91c1c", [DUE_PAST]: "#c2410c", [DUE_NEAR]: "#a16207" };
+function dueOf(p) {
+  const d = parseD(p?.data_emissao), n = +p?.prazo;
+  if (!d || !(n > 0)) return null;
+  const end = Date.parse(d) + n * 864e5, left = Math.round((end - TODAY_UTC) / 864e5);
+  return { date: new Date(end).toISOString().slice(0, 10), left, state: left < -365 ? DUE_YEAR : left < 0 ? DUE_PAST : left <= DUE_SOON ? DUE_NEAR : DUE_LATER };
+}
+const DUE_PATH = '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>'; // an hourglass
+const nDays = (n) => `${n.toLocaleString("en-GB")} day${n === 1 ? "" : "s"}`;
+const dueText = (d) => d.left < 0 ? `original deadline passed ${nDays(-d.left)} ago` : d.left === 0 ? "original deadline is today" : `original deadline in ${nDays(d.left)}`;
+// The badge: only past the deadline, or close to it.
+const dueBadge = (p) => { const d = dueOf(p); return d && DUE_COLOR[d.state] ? `<b class="ic-badge ic-glyph due" title="Works: ${esc(dueText(d))} (${esc(fmtDate(d.date))})" style="--c:${DUE_COLOR[d.state]}">${badgeSvg(DUE_PATH)}</b>` : ""; };
+const dueLine = (layerName, p) => {
+  const d = layerName === PERMITS ? dueOf(p) : null;
+  if (!d) return "";
+  const c = DUE_COLOR[d.state], t = dueText(d);
+  return `<div class="lt">${c ? `<span class="badge" style="background:${c}">${d.left < 0 ? "Past original deadline" : "Works deadline"}</span> ${d.left < 0 ? `by ${nDays(-d.left)}` : d.left ? `in ${nDays(d.left)}` : "today"}` : t[0].toUpperCase() + t.slice(1)} (<b>${esc(fmtDate(d.date))}</b>): ${nDays(+p.prazo)} from the permit's issue.${d.left < 0 ? " It may have been extended, or the works finished: the city's map doesn't say." : ""}</div>`;
+};
+// Applications in progress: how long they have waited next to similar ones (x.wait, lib/waiting.js).
+const WAIT_PROC = { "Licenciamento": "licensing applications", "Legalização": "legalisation applications", "Comunicação Prévia": "prior notifications" };
+const waitLine = (layerName, p, x) => {
+  const w = layerName === "oper_curso" ? x?.wait : null;
+  if (!w) return "";
+  if (w.days != null) return `<div class="lt">First decision in the city bulletin <b>${nDays(w.days)}</b> after it was entered: ${esc(tr(w.what))}, ${esc(fmtDate(w.on))}. Still on the city's map as in progress.</div>`;
+  const what = `${WAIT_PROC[p.desc_tipo_proc] || "applications"}${w.oper ? ` for ${esc(String(tr(p.desc_oper_urb)).toLowerCase())}` : ""}`;
+  const mid = Math.round((TODAY_UTC - Date.parse(w.mid)) / 864e5);
+  return `<div class="lt">No decision found in the city bulletin (read since 2020). Waiting longer than <b>${w.longer === w.n ? "all" : `${Math.floor((100 * w.longer) / w.n)}%`}</b> of the ${w.n.toLocaleString("en-GB")} other ${what} also undecided (typical wait so far: ${nDays(mid)}). Includes any time spent waiting for the applicant.</div>`;
 };
 
 // The day the item first appeared in our downloads (only for those added since the watch began).
@@ -2347,7 +2384,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${seenLine(layerName, id)}
+    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${seenLine(layerName, id)}
     ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
@@ -2888,6 +2925,9 @@ addParishes(entries);
 // one of the facet's layers, it lacks the field, or its value is still ticked.
 const PMOU_LAYERS = ["pip_ativo", "oper_curso", "obras_emcurso", "loteam_curso"];
 const FACETS = [
+  { field: "prazo_estado", title: "Works deadline", layers: [PERMITS], order: DUE_ORDER, value: (p) => dueOf(p)?.state, has: () => true,
+    tip: "The time given for the works, counted from the permit's issue. Extensions are not on the city's map", note: () => '<div class="due-note" hidden></div>',
+    icon: (v) => DUE_COLOR[v] ? `<span class="sw icon-sw use-sw" style="background:${DUE_COLOR[v]}">${badgeSvg(DUE_PATH)}</span>` : "" },
   { field: "especif_tipo_de_trabalho", title: "Work subtype", layers: ["Estud_proj"],
     icon: (v) => { const b = badge("Estud_proj", v); return b ? `<span class="sw icon-sw" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${b}</span>` : ""; } },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
@@ -2995,6 +3035,7 @@ const facetValues = (fc) => {
   for (const e of entries) if (inFacet(fc, e.layer.name, e.f.properties)) n.set(facetVal(e.f.properties, fc), (n.get(facetVal(e.f.properties, fc)) || 0) + 1);
   // Years newest first (the ticked ones lead); other values A-Z; "(not set)" last.
   const year = fc.title.startsWith("Year");
+  if (fc.order) return [...fc.order.filter((v) => n.has(v)), ...(n.has(NOT_SET) ? [NOT_SET] : [])]; // its own order
   return [...n.keys()].sort((a, b) => (a === NOT_SET) - (b === NOT_SET) || (year ? String(b).localeCompare(String(a)) : String(tr(a)).localeCompare(String(tr(b)), "en")));
 };
 // Values that start unticked, unless the page opens on an item of that layer (a shared link):
@@ -3076,8 +3117,8 @@ const facetHtml = (fc) => {
   const i = FACETS.indexOf(fc);
   return `
   <details class="facet" data-field="${fc.field}">
-    <summary>${esc(fc.title)} <span class="hid"></span><span class="all"><a data-all="1">all</a> · <a data-all="0">none</a></span></summary>
-    <div class="vals">${fc.values.map((v, j) => `<label class="layer-toggle"><input type="checkbox" value="${esc(v)}"${state.off[fc.field].has(v) ? "" : " checked"}>
+    <summary${fc.tip ? ` title="${esc(fc.tip)}"` : ""}>${esc(fc.title)} <span class="hid"></span><span class="all"><a data-all="1">all</a> · <a data-all="0">none</a></span></summary>
+    ${fc.note ? fc.note() : ""}<div class="vals">${fc.values.map((v, j) => `<label class="layer-toggle"><input type="checkbox" value="${esc(v)}"${state.off[fc.field].has(v) ? "" : " checked"}>
       ${fc.icon ? fc.icon(v) : ""}${fc.chip ? `<span class="chip" style="background:${layerColor(BASE)}">${esc(fc.chip(v))}</span>` : ""}${esc(tr(v))}<span class="n" id="fv-${i}-${j}"></span></label>`).join("")}</div>
   </details>`;
 };
@@ -3322,7 +3363,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"], [PERMITS]: ["prazo_estado"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
@@ -3543,6 +3584,12 @@ function updateFacetCounts() {
     const hid = document.querySelector(`.facet[data-field="${fc.field}"] .hid`);
     if (hid) hid.textContent = hidden ? `${hidden} of ${fc.values.length} hidden` : "";
   });
+  // Most permits past their deadline are older than the Recent period: say so, with a way to see them.
+  const note = document.querySelector(".due-note");
+  if (note) {
+    note.hidden = !state.recentOnly;
+    if (state.recentOnly) note.innerHTML = `Only permits of the last ${state.days} days. <a>Show all dates</a>`;
+  }
   return perLayer;
 }
 
@@ -3832,7 +3879,7 @@ function workBadges(pl, p) {
   if (pl === "Estud_proj") return badge(pl, p.especif_tipo_de_trabalho); // studies and projects: the work subtype
   if (pl !== "obras_emcurso" && pl !== "oper_curso") return "";
   const fl = p.pisos_acima_csol; // floors: building permits only
-  return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso);
+  return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso) + (pl === PERMITS ? dueBadge(p) : "");
 }
 // The popup's header shows the item's marker as on the map (markerSym; an outline: its colour), the
 // pictogram's meaning as its hover text. "Badges" under it lists the badges and what each means
@@ -3934,6 +3981,11 @@ $("#recentOnly").addEventListener("change", (ev) => {
   applyFilters();
 });
 $("#recentDays").addEventListener("change", (ev) => { state.days = +ev.target.value; applyFilters(); });
+$("#layers").addEventListener("click", (ev) => {
+  if (!ev.target.closest(".due-note a")) return;
+  ev.preventDefault();
+  $("#recentOnly").click(); // as unticking Recent Only
+});
 $("#badges").addEventListener("change", (ev) => { state.badges = ev.target.checked; updateBadges(); });
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; render(); }));
 
