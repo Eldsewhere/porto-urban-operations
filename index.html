@@ -375,6 +375,18 @@
   .pop .overlap .sw { width: 10px; height: 10px; border-radius: 2px; }
   .pop .overlap .d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pop .overlap .s { grid-column: 2 / 4; color: var(--muted); font-size: 11.5px; }
+  /* the address's timeline: a dot per event on a line, newest first */
+  #map.on-bld { cursor: pointer; } /* over a building that opens its item */
+  .pop .tl ul { list-style: none; margin: 6px 0 4px; padding: 0; }
+  .pop .tl li { position: relative; margin: 0; padding: 3px 6px 6px 20px; border-radius: 4px; }
+  .pop .tl li::before { content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+  .pop .tl li > i { position: absolute; left: 4px; top: 7px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+  .pop .tl li.go { cursor: pointer; }
+  .pop .tl li.go:hover, .pop .tl li.go:focus-visible { background: var(--hover); }
+  .pop .tl .d { display: block; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .pop .tl .s { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 11.5px; }
+  .pop .tl li:not(.go) .s { display: block; } /* nothing to open: its text whole */
+  .pop .tl .here { margin-left: 4px; padding: 0 5px; border-radius: 7px; background: #1d4ed8; color: #fff; font-size: 10px; }
   .item .addr { display: block; color: var(--text2); }
   @media (max-width: 760px) {
     body { flex-direction: column-reverse; }
@@ -1921,8 +1933,6 @@ function baseOnWork(b, head = "On BASE") {
     ${money ? `<div>${money}</div>` : ""}${b["Adjudicatário"] ? `<div>Contractor <b>${esc(b["Adjudicatário"])}</b></div>` : ""}${when ? `<div>${when}</div>` : ""}
     <div>On base.gov.pt: ${[link(b.url_anuncio, "tender"), link(b.url_contrato, "contract")].filter(Boolean).join(" · ")}</div></div>`;
 }
-// Planning department decisions by id: shown on the permits at the same door numbers.
-const PAR_BY_ID = new Map((D.features[PARECERES] || []).map((f) => [f.id, f]));
 // Address, plot area and earlier permits (feature.x, from lib/enrich.js).
 const fmtNum = (v) => v === null || v === undefined || v === "" ? null : Number(v).toLocaleString("en-GB");
 // Every popup's address, in the same box at the same place (under the Badges): the door's
@@ -1954,32 +1964,66 @@ function detailsHtml(x) {
   if (!x) return "";
   const rows = [];
   if (x.area_m2) rows.push(`<div><b>Plot</b> ${fmtNum(x.area_m2)} m²</div>`);
-  // Planning decisions published in the Boletim Municipal (newest first), from 2020.
-  if (x.despachos?.length) {
-    const [, , , who] = x.despachos[0];
-    rows.push(`<div><b>Applicant</b> ${esc(who)}</div>`);
-    const li = x.despachos.map(([d, bm, r, w]) => `<li><b>${esc(tr(r))}</b> · ${esc(fmtDate(d))} · bulletin ${esc(bm)}${w !== who ? ` · ${esc(w)}` : ""}</li>`).join("");
-    rows.push(`<details${x.despachos.length <= 3 ? " open" : ""}><summary><b>Decisions in the Boletim Municipal</b> (${x.despachos.length})</summary><ul>${li}</ul></details>`);
-  }
-  // The planning department's decisions at the same door numbers (cm-porto.pt "Síntese dos
-  // pareceres", 2020 on: matched by street and number, so they may be about a neighbouring
-  // fraction or an earlier project at the address).
-  if (x.pareceres?.length) {
-    const li = x.pareceres.map((id) => PAR_BY_ID.get(id)).filter(Boolean).map((f) => { const q = f.properties;
-      return `<li><a href="${esc(shareUrl(itemKey(PARECERES, f.id)))}"><b>${esc(fmtMonth(q.mes))}</b></a> · ${esc(q.pedido)}${q.decisao ? `<br><i>${esc(q.decisao)}</i>` : ""}<br><span class="lt">${esc(q.nome)}</span></li>`; }).join("");
-    rows.push(`<details${x.pareceres.length <= 2 ? " open" : ""}><summary><b>Planning department decisions at this address</b> (${x.pareceres.length})</summary><ul>${li}</ul>
-      <div class="lt">Matched by door number, from the <a href="${PARECERES_PAGE}" target="_blank" rel="noopener">monthly summaries</a> on cm-porto.pt; each is also on the map (Planning department decisions).</div></details>`);
-  }
-  if (x.antecedentes?.length) {
-    const li = x.antecedentes.map((a) => {
-      const floors = a.pisos_acima_csol != null ? `${a.pisos_acima_csol}${a.pisos_abaixo_csol ? `+${a.pisos_abaixo_csol}` : ""} floors` : null;
-      return `<li><b>${esc(a.num_titulo || a.nud_capa || "?")}</b> ${esc(a.data_emissao || "")}<br>` +
-        esc([tr(a.desc_oper_urb), tr(a.desc_tipo_uso), tr(a.desc_tipo_proc), a.atc ? `${fmtNum(a.atc)} m² built` : null, floors,
-          tr(a.estado_processo), a.caducidade_alv ? `expires ${a.caducidade_alv}` : null].filter(Boolean).join(" · ")) + "</li>";
-    }).join("");
-    rows.push(`<details${x.antecedentes.length <= 3 ? " open" : ""}><summary><b>Earlier permits on this plot</b> (${x.antecedentes.length})</summary><ul>${li}</ul></details>`);
-  }
+  if (x.despachos?.length) rows.push(`<div><b>Applicant</b> ${esc(x.despachos[0][3])}</div>`);
   return rows.length ? `<div class="det">${rows.join("")}</div>` : "";
+}
+// ---------- address timeline ----------
+// Everything dated at the item's address, newest first: the items that share a door (or a planning process)
+// with it, from every layer and whatever the filters (f.k, lib/doors.js), the bulletin's decisions on them and
+// the earlier permits on the plot. Alojamento Local licences are one line: a building has many.
+const byDoor = new Map(); // door id -> entries (addEntries)
+const TL_SHOWN = 6;
+const TL_WHAT = { oper_curso: "Application entered", obras_emcurso: "Building permit issued", loteam_curso: "Subdivision permit issued", pip_ativo: "Prior information approved" };
+function timelineOf(layerName, id) {
+  const me = byKey.get(`${layerName}:${id}`);
+  if (!me) return [];
+  const items = new Set([me]), out = [], al = [], earlier = new Set();
+  for (const k of me.f.k || []) for (const e of byDoor.get(k) || []) items.add(e);
+  const permits = new Set([...items].flatMap((e) => [e.f.properties.num_titulo, e.f.properties.nud_capa]).filter(Boolean));
+  for (const e of items) {
+    const n = e.layer.name, p = e.f.properties, x = e.f.x;
+    const add = (d, what, sub, own = true) => out.push({ d: d || "", what, sub, color: featColor(n, p), e: own ? e : null, me: e === me });
+    if (n === ALOJ) { al.push(e); continue; }
+    if (PMOU_LAYERS.includes(n)) {
+      add(e.f.d?.[0], TL_WHAT[n], [tr(p.desc_oper_urb), tr(p.desc_tipo_uso), p.nud_capa].filter(Boolean).join(" · "));
+      for (const [d, bm, r] of x?.despachos || []) out.push({ d, what: `Decision: ${tr(r)}`, sub: `${p.nud_capa} · bulletin ${bm}`, color: layerColor(BME), e, me: e === me });
+    } else if (n === PARECERES) add(p.mes, `Planning decision: ${tr(p.decisao_tipo || "") || "not said"}`, [p.pedido, p.decisao && `“${p.decisao}”`].filter(Boolean).join(" · "));
+    else if (n === TURISMO) {
+      if (p.data_parecer_tdp) add(parseD(p.data_parecer_tdp), tr(p.fase === "PIP favorável" ? p.fase : "Projeto aprovado"), p.nome);
+      if (p.data_abertura) add(parseD(p.data_abertura), "Hotel or tourist development licensed to open", p.nome);
+      if (!p.data_parecer_tdp && !p.data_abertura) add(e.f.d?.[0], "Hotel or tourist development", p.nome);
+    } else if (n === TRADICAO) add(p.ano_abertura ? String(p.ano_abertura) : "", "Historic shop opened", p.nome);
+    else if (n === LEILOES) add(parseD(p.data_leilao) || e.f.d?.[0], "Put up for auction", p.nome);
+    else if (isRestriction(n)) add(parseD(p.data_inicio), `Traffic restriction: ${tr(p.tipo || "")}`, [p.nome, p.troco].filter(Boolean).join(" · "));
+    else add(e.f.d?.[0], e.layer.title, n === BME ? p.nome : labelOf(p, e.f.id));
+    // The earlier permits: this plot's own, or (for an item that has no plot) those of the plots at its door.
+    for (const a of (e === me || !me.f.x?.area_m2 ? x?.antecedentes : null) || []) {
+      const key = a.num_titulo || a.nud_capa;
+      if (!key || earlier.has(key) || permits.has(a.num_titulo) ) continue;
+      earlier.add(key);
+      const floors = a.pisos_acima_csol != null ? `${a.pisos_acima_csol}${a.pisos_abaixo_csol ? `+${a.pisos_abaixo_csol}` : ""} floors` : null;
+      out.push({ d: parseD(a.data_emissao) || "", what: "Other permit on the plot", color: "#64748b", sub: [key, tr(a.desc_oper_urb), tr(a.desc_tipo_uso), tr(a.desc_tipo_proc),
+        a.atc ? `${fmtNum(a.atc)} m² built` : null, floors, tr(a.estado_processo), a.caducidade_alv ? `expires ${a.caducidade_alv}` : null].filter(Boolean).join(" · ") });
+    }
+  }
+  if (al.length) {
+    al.sort((a, b) => (b.f.d?.[0] || "").localeCompare(a.f.d?.[0] || ""));
+    const last = al[0].f.d?.[0] || "", first = al.at(-1).f.d?.[0] || "", mine = al.includes(me);
+    out.push({ d: last, what: al.length === 1 ? "Alojamento Local licence" : `${al.length} Alojamento Local licences`, color: layerColor(ALOJ), e: mine ? me : al[0], me: mine,
+      sub: al.length === 1 ? labelOf(al[0].f.properties, al[0].f.id) : `registered ${first.slice(0, 4)}${last.slice(0, 4) !== first.slice(0, 4) ? `–${last.slice(0, 4)}` : ""}; the latest is dated here` });
+  }
+  return out.sort((a, b) => b.d.localeCompare(a.d));
+}
+const tlDate = (d) => (!d ? "no date" : d.length === 4 ? d : d.length === 7 ? fmtMonth(d) : fmtDate(d));
+function timelineHtml(layerName, id) {
+  const all = timelineOf(layerName, id);
+  if (all.length < 2) return "";
+  const li = (t) => `<li class="${[t.me && "me", t.e && !t.me && "go"].filter(Boolean).join(" ")}"${t.e && !t.me ? ` data-layer="${esc(t.e.layer.name)}" data-id="${esc(t.e.f.id)}" tabindex="0" role="button"` : ""}>
+    <i style="background:${t.color}"></i><span class="d">${esc(tlDate(t.d))}</span><b>${esc(t.what)}</b>${t.me ? ' <span class="here">this item</span>' : ""}${t.sub ? `<span class="s" title="${esc(t.sub)}">${esc(t.sub)}</span>` : ""}</li>`;
+  const rest = all.slice(TL_SHOWN);
+  return `<div class="det tl"><div><b>Timeline of this address</b> (${all.length})</div><ul>${all.slice(0, TL_SHOWN).map(li).join("")}</ul>${
+    rest.length ? `<details><summary>${rest.length} earlier</summary><ul>${rest.map(li).join("")}</ul></details>` : ""}
+    <div class="lt">Matched by street and door number${laterReady ? "" : "; older items are still loading"}. It can include another flat in the building.</div></div>`;
 }
 const addressLine = (x) => x?.morada ? `<span class="addr">${esc(x.morada)}${x.antecedentes?.length ? ` · ${x.antecedentes.length} earlier permit${x.antecedentes.length === 1 ? "" : "s"}` : ""}</span>` : "";
 
@@ -2303,7 +2347,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${ageLine(p, layerName)}${seenLine(layerName, id)}
+    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${seenLine(layerName, id)}
     ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
@@ -2559,9 +2603,11 @@ document.addEventListener("click", async (ev) => {
   b.classList.toggle("done", ok);
   setTimeout(() => { label.textContent = "Copy"; b.classList.remove("done"); }, 1800);
 });
-// Clicking an overlapping item jumps to it (construction items: zoom to them).
+// Enter on a timeline row is a click.
+document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches?.(".pop .tl li[data-layer]")) ev.target.click(); });
+// Clicking an overlapping item, or a row of the address's timeline, jumps to it (construction items: zoom to them).
 document.addEventListener("click", (ev) => {
-  const li = ev.target.closest(".pop .overlap li[data-layer], .pop .overlap li[data-cons]");
+  const li = ev.target.closest(".pop .overlap li[data-layer], .pop .overlap li[data-cons], .pop .tl li[data-layer]");
   if (!li) return;
   const from = viewOf(curPopup);
   if (li.dataset.cons === undefined && from) { // an item: remember where we came from
@@ -2724,6 +2770,7 @@ function addEntries(layer, feats) {
     if (hasPlace(f.properties, layer.name) && !isExact(f.properties, layer.name)) lf.on("mouseover", () => hoverPlace(f.properties, `${layer.name}:${f.id}`)).on("mouseout", unhoverPlace);
     entries.push(e);
     byKey.set(`${layer.name}:${f.id}`, e);
+    for (const k of f.k || []) byDoor.has(k) ? byDoor.get(k).push(e) : byDoor.set(k, [e]);
     added.push(e);
   }
   return added;
@@ -3553,16 +3600,36 @@ const bldColor = (hex) => {
   if (!/^#[0-9a-f]{6}$/i.test(hex) || lum > 0.35) return hex;
   return `rgb(${rgb.map((v) => Math.round(v + (255 - v) * 0.45)).join(",")})`;
 };
+// A click on one of these buildings opens its item, as a click on its marker does. They are drawn under the
+// data canvas, which takes the clicks, so the point is looked up here: only when nothing above it (a marker,
+// a plot) took the click.
+const bldHits = []; // { e, ring, bb } per building drawn
+const buildingAt = (ll) => (map.getZoom() < DOOR_BLD_ZOOM ? null
+  : bldHits.find(({ bb, ring }) => ll.lng >= bb[0] && ll.lng <= bb[2] && ll.lat >= bb[1] && ll.lat <= bb[3] && ringHas(ll.lng, ll.lat, ring))) ?? null;
+let itemBeforeClick = null; // the open popup's item: the click closes it first
+map.on("preclick", () => { itemBeforeClick = openItem; });
+map.on("click", (ev) => {
+  const hit = !curPopup && buildingAt(ev.latlng);
+  if (!hit) return;
+  const { e } = hit, cl = clusterOf.get(e);
+  const keys = (cl ? cl.members : [e]).map((m) => itemKey(m.layer.name, m.f.id));
+  if (keys.includes(itemBeforeClick)) return; // a second click on it closes it
+  if (cl) { cl.page = cl.members.indexOf(e); cl.openPopup(); } else e.lf.openPopup();
+});
+map.on("mousemove", (ev) => map.getContainer().classList.toggle("on-bld", !!buildingAt(ev.latlng)));
 function drawDoorBuildings(shown) {
   const S = window.PMOU_SHAPES;
   if (!S) { loadShapes().then(() => window.PMOU_SHAPES && drawDoorBuildings(lastShown)); return; }
   doorBlds.clearLayers();
+  bldHits.length = 0;
   const done = new Set();
   for (const e of shown) {
     const i = isExact(e.f.properties, e.layer.name) ? S.doors?.[`${e.layer.name}:${e.f.id}`] : null;
     if (i == null || done.has(i)) continue;
     done.add(i);
     const c = bldColor(featColor(e.layer.name, e.f.properties));
+    const xs = S.blds[i].map((q) => q[0]), ys = S.blds[i].map((q) => q[1]);
+    bldHits.push({ e, ring: S.blds[i], bb: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
     L.polygon(swapLL(S.blds[i]), { pane: "doorBld", renderer: doorBldRenderer, interactive: false, color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: 0.35 }).addTo(doorBlds);
   }
 }
@@ -4150,7 +4217,6 @@ function addLater(later) {
     if (!layer || !list.length) continue;
     D.features[n] = (D.features[n] || []).concat(list);
     addYears(n, list);
-    if (n === PARECERES) for (const f of list) PAR_BY_ID.set(f.id, f);
     added.push(...addEntries(layer, list));
   }
   // Badge letters are given by how common each value is: again, with every item.
