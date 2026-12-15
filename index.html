@@ -272,7 +272,7 @@
   .bmew .ic-badge.ic-glyph svg { width: 11px; height: 11px; } /* on a marker: the smaller badge */
   .sw.icon-sw.use-sw { width: 17px; height: 17px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; }
   .sw.icon-sw.use-sw svg { width: 13px; height: 13px; color: #fff; }
-  .pbadge.below > span { transform: translate(-50%, 11px); } /* PIPs: under the marker, not over it */
+  .pbadge.below > span { transform: translate(-50%, 11px); } /* land handovers: under the marker, not over it */
   .wbadge .ic-badge { position: absolute; left: 0; top: 0; right: auto; bottom: auto; transform: translate(-50%, -50%);
     min-width: 18px; height: 16px; padding: 0 3px; border-radius: 8px; font-size: 9.5px; line-height: 16px; box-shadow: 0 0 0 1.5px var(--c), 0 1px 3px rgba(0,0,0,.5); }
   .age-icon .age { position: absolute; transform: translate(-50%, -50%); box-shadow: 0 0 0 1.5px var(--ring), 0 1px 3px rgba(0,0,0,.35); pointer-events: none; }
@@ -284,8 +284,9 @@
   /* New developments: house markers, same look as the shovels */
   .house { background: none; border: 0; }
   .house span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
-  .pip { background: none; border: 0; }
-  .pip span { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45); }
+  /* a PIP has two badges (it is a .bmew marker): the operation at the bottom left, the use at the bottom right */
+  .pip .ic-badge:has(+ .ic-badge) { right: auto; left: -6px; }
+  .pop-head .ph-ic:has(.sym.pip) { width: auto; } .pop-head .sym.pip { margin: 0 9px 0 8px; } /* room for both badges in the popup header */
   .domus { background: none; border: 0; }
   .domus span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
   .basew { background: none; border: 0; }
@@ -847,10 +848,12 @@ const NEWS_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="t
   + '<path d="M6 8h9M6 11.5h9M6 15h6" stroke="#c2410c" stroke-width="1.6" stroke-linecap="round"/></svg>';
 const jfcIcon = (p, layer = JFC) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" || p.local === "bairro" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background:${layerColor(layer)}">${NEWS_SVG}</span>` });
-// Público's local news: the same newspaper on the layer's slate disc; dashed ring when placed by street or area.
+  html: `<span style="background:${layerColor(layer)}">${NEWS_SVG}${newsBadge(layer)}</span>` });
+// The news section: the same newspaper on one blue disc, a badge for who published it: Pt porto.pt (the city), Pb Público.
+const NEWS_LETTERS = { [PORTOPT]: ["Pt", "porto.pt, the city"], [PUBLICO]: ["Pb", "Público"] };
+const newsBadge = (layer) => (NEWS_LETTERS[layer] ? `<b class="ic-badge"${bt("News from", NEWS_LETTERS[layer][1])} style="--c:${layerColor(layer)}">${NEWS_LETTERS[layer][0]}</b>` : "");
 const publicoIcon = (p) => jfcIcon(p, PUBLICO);
-const portoptIcon = (p) => jfcIcon(p, PORTOPT); // porto.pt: likewise, on the city's blue
+const portoptIcon = (p) => jfcIcon(p, PORTOPT);
 // Campanhã parish assembly: a speech bubble on the layer's rust disc; dashed ring when placed by street or bairro.
 const SPEECH_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
   + '<path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 17h-9l-5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 5z" fill="#fff"/>'
@@ -1024,16 +1027,16 @@ const cedRequestPath = (v) => PAR_KIND_PATHS[v] || (v === "Donation" ? CED_KIND_
 const cedenciaIcon = (p) => L.divIcon({ className: `bmew${p.estado_cedencia === "Recusada ou caducada" ? " closed" : ""}${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(CEDENCIAS)}">${PLOT_SVG}${cedRequestPath(cedRequest(p)) ? `<b class="ic-badge ic-glyph"${bt("Request", cedRequest(p))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(cedRequestPath(cedRequest(p)))}</b>` : ""}${outMark(p.estado_cedencia === "Certificada" || p.estado_cedencia === "Aprovada pela Câmara" ? true : p.estado_cedencia === "Recusada ou caducada" ? false : null)}</span>` });
-// PIPs (prior information requests): an "i" on the layer's purple disc.
+// PIPs (prior information requests): an "i" on the layer's purple disc, with the operation's and the use's badges.
 const INFO_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
   + '<circle cx="12" cy="5" r="2.6" fill="#fff"/><path d="M9 10h4.5v8.5H16V21H8v-2.5h2.5v-6H9z" fill="#fff"/></svg>';
-const pipIcon = () => L.divIcon({ className: "pip", iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -9],
-  html: `<span style="background:${layerColor(PIP)}">${INFO_SVG}</span>` });
+const pipIcon = (p) => L.divIcon({ className: "bmew pip", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
+  html: `<span style="background:${layerColor(PIP)}">${INFO_SVG}${operBadge(p.desc_oper_urb)}${useBadge(PIP, p.desc_tipo_uso)}</span>` });
 // The sidebar's swatch for a layer or a value drawn as markers: the marker's glyph on its disc.
 const iconSw = (color, glyph, extra = "") => `<span class="sw icon-sw${extra}" style="background:${color}">${glyph}</span>`;
 const layerGlyph = (n) => n === PIP ? INFO_SVG : n === DOMUS ? BLOCK_SVG : n === STCP ? BUS_SVG : n === METRO ? "M" : n === BME ? NOTICE_SVG
   : n === DR ? SEAL_SVG : n === PARECERES ? PAR_TICK : isJfNews(n) ? NEWS_SVG : isJfAssembly(n) ? SPEECH_SVG + jfBadge(n) : n === TURISMO ? BED_SVG
-  : n === PARTICIPA ? MEGA_SVG : n === LEILOES ? GAVEL_SVG : n === CEDENCIAS ? PLOT_SVG : n === DEMOLICOES ? DEMO_SVG : n === ACESSIVEL ? AFF_SVG : n === DESAF ? DESAF_SVG : n === PORTOVIVO ? PV_SVG : n === ALOJ ? AL_SVG : n === TRADICAO ? SHOP_SVG : n === PUBLICO || n === PORTOPT ? NEWS_SVG : null;
+  : n === PARTICIPA ? MEGA_SVG : n === LEILOES ? GAVEL_SVG : n === CEDENCIAS ? PLOT_SVG : n === DEMOLICOES ? DEMO_SVG : n === ACESSIVEL ? AFF_SVG : n === DESAF ? DESAF_SVG : n === PORTOVIVO ? PV_SVG : n === ALOJ ? AL_SVG : n === TRADICAO ? SHOP_SVG : n === PUBLICO || n === PORTOPT ? NEWS_SVG + newsBadge(n) : null;
 const shovelIcon = (p) => L.divIcon({
   className: p.localizacao_estimada ? "shovel est" : "shovel", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10], // as the house and € markers
   html: `<span style="background:${gpColor(p.estado)}">${SHOVEL_SVG}${pBadge(GOPORTO, p)}</span>`,
@@ -2652,7 +2655,7 @@ const markerFor = (layer, f, ll) => {
 const layerMarker = (layer, f, ll) => layer.name === GOPORTO
     ? L.marker(ll, { pane: "shovels", icon: shovelIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true, zIndexOffset: 1000 })
     : layer.name === PIP
-    ? L.marker(ll, { pane: "pips", icon: pipIcon(), title: hoverTitle(layer.name, f), riseOnHover: true })
+    ? L.marker(ll, { pane: "pips", icon: pipIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === DOMUS
     ? L.marker(ll, { pane: "domus", icon: domusIcon(), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === BASE
@@ -3741,26 +3744,26 @@ function updateWorkLabels() {
     if (++nb >= WLABEL_MAX) break;
   }
   // Studies and projects: their work subtype (P project, US urban study, AS alignment, RS road layout…).
-  // Building permits, operations in progress and PIPs (under the marker), from zoom 16: the operation (NB new building, AE alteration/extension,
+  // Building permits and operations in progress, from zoom 16 (PIPs have theirs on the marker): the operation (NB new building, AE alteration/extension,
   // A alteration, R reconstruction…), the use type (MF multi-family, SF single-family, T tourist…; both
   // as in their filters) and the floors above ground ("4F"), at the permit's middle.
   if (map.getZoom() < PBADGE_ZOOM) return;
   let n = 0;
   for (const e of entries) {
     const pl = e.layer.name;
-    if ((pl !== "obras_emcurso" && pl !== "oper_curso" && pl !== PIP && pl !== "Estud_proj" && pl !== CEDENCIAS) || !groups[pl].hasLayer(e.lf) || !view.contains(e.center)) continue; // a PIP in a group: none
+    if ((pl !== "obras_emcurso" && pl !== "oper_curso" && pl !== "Estud_proj" && pl !== CEDENCIAS) || !groups[pl].hasLayer(e.lf) || !view.contains(e.center)) continue;
     const p = e.f.properties || {};
     const html = workBadges(pl, p);
     if (!html) continue;
-    L.marker(e.center, { interactive: false, keyboard: false, pane: "badges", icon: L.divIcon({ className: `pbadge${pl === PIP || pl === CEDENCIAS ? " below" : ""}`, iconSize: [0, 0], html: `<span>${html}</span>` }) }).addTo(workLabelLayer);
+    L.marker(e.center, { interactive: false, keyboard: false, pane: "badges", icon: L.divIcon({ className: `pbadge${pl === CEDENCIAS ? " below" : ""}`, iconSize: [0, 0], html: `<span>${html}</span>` }) }).addTo(workLabelLayer);
     if (++n >= PBADGE_MAX) break;
   }
 }
-/** The badges an outline (or a PIP, a land handover) shows from zoom PBADGE_ZOOM: also in the popup's "Badges". */
+/** The badges an outline (or a land handover) shows from zoom PBADGE_ZOOM: also in the popup's "Badges". */
 function workBadges(pl, p) {
   if (pl === CEDENCIAS) { const fp = CED_PURPOSE_PATHS[cedPurpose(p.finalidade)]; return p.pedido_tipo && fp ? `<b class="ic-badge ic-glyph"${bt("For", cedPurpose(p.finalidade))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(fp)}</b>` : ""; }
   if (pl === "Estud_proj") return badge(pl, p.especif_tipo_de_trabalho); // studies and projects: the work subtype
-  if (pl !== "obras_emcurso" && pl !== "oper_curso" && pl !== PIP) return "";
+  if (pl !== "obras_emcurso" && pl !== "oper_curso") return "";
   const fl = p.pisos_acima_csol; // floors: building permits only
   return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso);
 }
