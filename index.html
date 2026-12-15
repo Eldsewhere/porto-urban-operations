@@ -1355,6 +1355,13 @@ const seenLine = (layerName, id) => {
   return s ? `<div class="lt">New in our data on ${esc(fmtDate(s))}</div>` : "";
 };
 
+// A marker whose place is outside Porto, shown at the city limit (f.b: how far outside, lib/border.js).
+const BORDER_NOTE_M = 25; // closer than that, the limit's own line is as rough: nothing to say
+const borderLine = (layerName, id) => {
+  const b = byKey.get(`${layerName}:${id}`)?.f.b;
+  return b >= BORDER_NOTE_M ? whereLine(`<span class="badge" style="background:#64748b">Outside Porto</span> The place is about ${b.toLocaleString("en-GB")} m outside the city: shown at the city limit.`) : "";
+};
+
 // ---------- state ----------
 const SHOW_TABS = false; // Changes / Recent / All lists under the filters; hidden for now
 document.body.classList.toggle("no-tabs", !SHOW_TABS);
@@ -2385,7 +2392,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${seenLine(layerName, id)}
-    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${borderLine(layerName, id)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
