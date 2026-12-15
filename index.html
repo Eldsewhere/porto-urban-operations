@@ -410,7 +410,7 @@
     <input id="q" type="search" placeholder="Search process no., use, parish, street…" autocomplete="off">
     <select id="freg"><option value="">All parishes</option></select>
     <div class="toggles">
-      <label class="layer-toggle"><input type="checkbox" id="recentOnly" checked> <b>Recent Only</b></label>
+      <label class="layer-toggle" title="Items whose own date (entry, decision, permit…) is in the last days you pick, or that first appeared in our data in that time"><input type="checkbox" id="recentOnly" checked> <b>Recent Only</b></label>
       <span class="days"><select id="recentDays"></select> days</span>
       <label class="layer-toggle"><input type="checkbox" id="badges"> <b>Show Days</b></label>
       <span id="badgeHint"></span>
@@ -1295,6 +1295,12 @@ const ageBadge = (p, layerName) => { const a = ageOf(p); return a ? ageBadgeHtml
 const ageLine = (p, layerName) => {
   const a = ageOf(p);
   return a ? `<div class="lt">Active for ${a.days.toLocaleString()} day${a.days === 1 ? "" : "s"}, since ${esc(fmtDate(a.since))} (${esc(DATE_NAMES[a.field] || a.field)})</div>` : "";
+};
+
+// The day the item first appeared in our downloads (only for those added since the watch began).
+const seenLine = (layerName, id) => {
+  const s = byKey.get(`${layerName}:${id}`)?.f.s;
+  return s ? `<div class="lt">New in our data on ${esc(fmtDate(s))}</div>` : "";
 };
 
 // ---------- state ----------
@@ -2294,7 +2300,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${ageLine(p, layerName)}
+    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${ageLine(p, layerName)}${seenLine(layerName, id)}
     ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
@@ -2580,7 +2586,8 @@ document.addEventListener("click", (ev) => {
 const upcomingKey = (name) => (isRestriction(name) ? "transito" : name === STCP ? "stcp" : name === METRO ? "metro" : name === LEILOES ? "leiloes" : null);
 const upcomingItem = (name, f) => name === LEILOES ? leilaoOpen(f.properties || {})
   : !!upcomingKey(name) && (parseD(f.properties?.data_inicio) || "") > today;
-const recentStyle = (f) => f.d && f.d[0] >= cutoff();
+// Recent: its own date, or the day it was first seen in our data (s, lib/site.js), is in the period.
+const recentStyle = (f) => { const c = cutoff(); return f.d?.[0] >= c || f.s >= c; };
 // Whether the date filters let an item through.
 const datePasses = (name, f) => {
   if (HERITAGE.includes(name) || name === TRADICAO) return true;
@@ -3800,7 +3807,7 @@ function symbolKey(layerName, id, p) {
   else if (!isRestriction(layerName) && layerName !== PATRI && f.geometry) {
     const hot = recentStyle(f), c = featColor(layerName, p);
     rows.push([`<span class="sw" style="display:inline-block;background:${c}${hot ? "" : ";opacity:.35"}"></span>`,
-      hot ? `Strong fill: dated in the last ${state.days} days (the Recent period)` : `Transparent fill: dated more than ${state.days} days ago, or undated`]);
+      hot ? `Strong fill: dated, or new in our data, in the last ${state.days} days (the Recent period)` : `Transparent fill: dated more than ${state.days} days ago, or undated`]);
   }
   // Badges on the outline (or under the marker) from zoom PBADGE_ZOOM; a traffic restriction's requester on its line.
   const work = workBadges(layerName, p), line = isRestriction(layerName) ? badge(layerName, p.requerente) : "";
