@@ -156,6 +156,10 @@
   .facet summary::-webkit-details-marker { display: none; }
   .facet summary::before { content: "▸"; color: var(--muted); width: 10px; }
   .facet[open] summary::before { content: "▾"; }
+  /* a marker's time badge: above it, from zoom PBADGE_ZOOM */
+  .bmew .ic-badge.tm, .basew .ic-badge.tm { top: -10px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); min-width: 18px; padding: 0 3px; }
+  .leaflet-marker-icon .ic-badge.tm, .pop-head .ic-badge.tm { display: none; }
+  .tm-on .leaflet-marker-icon .ic-badge.tm { display: block; }
   .wait-b { display: inline-flex; justify-content: center; width: 34px; flex: none; margin-right: 4px; }
   .wait-b.due-b { width: 52px; }
   .wait-b .ic-badge { position: static; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 9.5px; line-height: 16px; }
@@ -540,7 +544,8 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const LABEL_FIELDS = ["nud_capa", "num_titulo", "n_de_processo", "designacao_do_trabalho", "nome"];
 // nome/descricao/url are shown above the table instead (GO Porto popover).
-const HIDDEN_FIELDS = new Set(["decidido", // applications with a decision in the bulletin (lib/waiting.js): the Waiting time filter
+const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followups.js: in the popup's own lines and the filters
+  "decidido", // applications with a decision in the bulletin (lib/waiting.js): the Waiting time filter
   "url_diploma", "grau", // heritage: said at the top of the popup
   "morada", "rua", "lugar", "codigo_postal", // every layer: in the popup's Address box (addressBox)
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
@@ -780,7 +785,7 @@ const BASE_STATUS_COLOR = { "Contratado": "#854d0e", "Concurso lançado": "#d977
 const baseColor = (p) => BASE_STATUS_COLOR[p?.situacao] || layerColor(BASE);
 const baseTenderClosed = (p) => { const m = /^(\d\d)-(\d\d)-(\d{4})/.exec(p?.["Prazo para propostas"] || ""); return p?.situacao !== "Contratado" && !!m && `${m[3]}-${m[2]}-${m[1]}` < today; };
 const baseIcon = (p) => L.divIcon({ className: `basew${p.situacao === "Contratado" ? "" : " tender"}${baseTenderClosed(p) ? " closed" : ""}${p.lugar ? " est" : ""}`, iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background-color:${baseColor(p)}">${CONTRACT_SVG}${pBadge(BASE, p)}</span>` });
+  html: `<span style="background-color:${baseColor(p)}">${CONTRACT_SVG}${gpDueBadge(p)}${pBadge(BASE, p)}</span>` });
 // Boletim Municipal notices: a page on the layer's slate disc; faded once the period to
 // object is over; dashed ring when placed only by street or area (estimated).
 const NOTICE_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
@@ -904,7 +909,7 @@ const TUR_BADGE_PATHS = {
 const turBadge = (v) => TUR_BADGE_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt("Type", v)} style="--c:${layerColor(TURISMO)}">${badgeSvg(TUR_BADGE_PATHS[v])}</b>` : badge(TURISMO, v);
 const turismoIcon = (p) => L.divIcon({ className: `bmew${p.fase === "Em funcionamento" ? " closed" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background:${layerColor(TURISMO)}">${BED_SVG}${turBadge(p.tipologia)}</span>` });
+  html: `<span style="background:${layerColor(TURISMO)}">${BED_SVG}${hotelBadge(p)}${turBadge(p.tipologia)}</span>` });
 // participa.pt consultations: a megaphone on the layer's blue disc; faded once closed; dashed ring when
 // placed at a place or street the title names (the project may reach well beyond it).
 const MEGA_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'
@@ -1049,7 +1054,7 @@ const cedenciaIcon = (p) => L.divIcon({ className: `bmew${p.estado_cedencia === 
 const INFO_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">'
   + '<circle cx="12" cy="5" r="2.6" fill="#fff"/><path d="M9 10h4.5v8.5H16V21H8v-2.5h2.5v-6H9z" fill="#fff"/></svg>';
 const pipIcon = (p) => L.divIcon({ className: "bmew pip", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background:${layerColor(PIP)}">${INFO_SVG}${operBadge(p.desc_oper_urb)}${useBadge(PIP, p.desc_tipo_uso)}</span>` });
+  html: `<span style="background:${layerColor(PIP)}">${INFO_SVG}${pipBadge(p)}${operBadge(p.desc_oper_urb)}${useBadge(PIP, p.desc_tipo_uso)}</span>` });
 // The sidebar's swatch for a layer or a value drawn as markers: the marker's glyph on its disc.
 const iconSw = (color, glyph, extra = "") => `<span class="sw icon-sw${extra}" style="background:${color}">${glyph}</span>`;
 const layerGlyph = (n) => n === PIP ? INFO_SVG : n === DOMUS ? BLOCK_SVG : n === STCP ? BUS_SVG : n === METRO ? "M" : n === BME ? NOTICE_SVG
@@ -1328,20 +1333,78 @@ const DUE_ORDER = [DUE_YEAR, DUE_PAST, DUE_NEAR, DUE_LATER];
 const DUE_CODE = { [DUE_YEAR]: "1y+ late", [DUE_PAST]: "&lt;1y late", [DUE_NEAR]: "&lt;3m left", [DUE_LATER]: "3m+ left" };
 function dueOf(p) {
   const d = parseD(p?.data_emissao), n = +p?.prazo;
-  if (!d || !(n > 0)) return null;
-  const end = Date.parse(d) + n * 864e5, left = Math.round((end - TODAY_UTC) / 864e5);
+  return d && n > 0 ? dueAt(Date.parse(d) + n * 864e5) : null;
+}
+// GO Porto's works (BASE items with goporto.pt's fields): the completion date it gives.
+const gpDue = (p) => { const d = p?.obra_goporto && parseD(p["Conclusão"]); return d ? dueAt(Date.parse(d)) : null; };
+function dueAt(end) {
+  const left = Math.round((end - TODAY_UTC) / 864e5);
   return { date: new Date(end).toISOString().slice(0, 10), left, state: left < -365 ? DUE_YEAR : left < 0 ? DUE_PAST : left <= DUE_SOON ? DUE_NEAR : DUE_LATER };
 }
 const nDays = (n) => `${n.toLocaleString("en-GB")} day${n === 1 ? "" : "s"}`;
 const dueText = (d) => d.left < 0 ? `original deadline passed ${nDays(-d.left)} ago` : d.left === 0 ? "original deadline is today" : `original deadline in ${nDays(d.left)}`;
 // The badge: only past the deadline, or close to it.
-const dueB = (state, tip) => `<b class="ic-badge" title="${esc(tip)}" style="--c:${layerColor(PERMITS)}">${DUE_CODE[state]}</b>`;
+const dueB = (state, tip, layer = PERMITS, cls = "") => `<b class="ic-badge${cls}" title="${esc(tip)}" style="--c:${layerColor(layer)}">${DUE_CODE[state]}</b>`;
 const dueBadge = (p) => { const d = dueOf(p); return d && d.state !== DUE_LATER ? dueB(d.state, `Works: ${dueText(d)} (${fmtDate(d.date)})`) : ""; };
 const dueLine = (layerName, p) => {
   const d = layerName === PERMITS ? dueOf(p) : null;
   if (!d) return "";
   const c = d.state !== DUE_LATER && layerColor(PERMITS), t = dueText(d);
   return `<div class="lt">${c ? `<span class="badge" style="background:${c}">${d.left < 0 ? "Past original deadline" : "Works deadline"}</span> ${d.left < 0 ? `by ${nDays(-d.left)}` : d.left ? `in ${nDays(d.left)}` : "today"}` : t[0].toUpperCase() + t.slice(1)} (<b>${esc(fmtDate(d.date))}</b>): ${nDays(+p.prazo)} from the permit's issue.${d.left < 0 ? " It may have been extended, or the works finished: the city's map doesn't say." : ""}</div>`;
+};
+// Time badges on markers (GO Porto works, hotels, PIPs): at the top, from zoom PBADGE_ZOOM (class tm).
+const gpDueBadge = (p) => { const d = gpDue(p); return d && d.state !== DUE_LATER ? dueB(d.state, `Works: planned completion ${d.left < 0 ? `was ${nDays(-d.left)} ago` : `in ${nDays(d.left)}`} (${fmtDate(d.date)})`, BASE, " tm") : ""; };
+const yearsSince = (iso) => (TODAY_UTC - Date.parse(iso)) / (365.25 * 864e5);
+// Hotels with Turismo de Portugal's approval and no opening date.
+const HOTEL_OPEN = "Already open"; // in the filter only: their markers are faded
+const HOTEL_NOT = "Not open"; // the filter's one row for every age: the marker badges give it
+const HOTEL_ORDER = [HOTEL_OPEN, HOTEL_NOT, "Not open: building permit since", "Likely open since", "Extension of a hotel"];
+const HOTEL_CODE = { [HOTEL_OPEN]: "Open", [HOTEL_NOT]: "Age", "Not open: over 5 years": "5y+", "Not open: 2 to 5 years": "2y+", "Not open: under 2 years": "&lt;2y", "Not open: building permit since": "Per", "Likely open since": "Open?", "Extension of a hotel": "Ext" };
+const hotelStage = (p) => {
+  if (p.data_abertura || p.fase === "Em funcionamento") return HOTEL_OPEN;
+  if (!p.data_parecer_tdp) return null;
+  if (p.seguiu) return { open: "Likely open since", permit: "Not open: building permit since" }[p.seguiu] ?? "Extension of a hotel";
+  const y = yearsSince(p.data_parecer_tdp);
+  return `Not open: ${y > 5 ? "over 5 years" : y > 2 ? "2 to 5 years" : "under 2 years"}`;
+};
+const hotelGroup = (p) => { const v = hotelStage(p); return HOTEL_ORDER.includes(v) ? v : HOTEL_NOT; };
+// PIPs: what came after the approval on the same plot, else its age.
+const PIP_ORDER = ["Permit on the plot", "Application on the plot", "None found: over 2 years", "None found: 1 to 2 years", "None found: under 1 year"];
+const PIP_CODE = { "Permit on the plot": "Per", "Application on the plot": "App", "None found: over 2 years": "2y+", "None found: 1 to 2 years": "1y+", "None found: under 1 year": "&lt;1y" };
+const pipStage = (p) => {
+  if (p.seguiu) return p.seguiu === "permit" ? PIP_ORDER[0] : PIP_ORDER[1];
+  const d = parseD(p.data_despacho), y = d && yearsSince(d);
+  return !d ? null : y > 2 ? PIP_ORDER[2] : y > 1 ? PIP_ORDER[3] : PIP_ORDER[4];
+};
+// Short-term rentals: licences on the same street.
+const AL_ORDER = ["100 or more", "50 to 99", "10 to 49", "Under 10"];
+const AL_CODE = { "100 or more": "100+", "50 to 99": "50+", "10 to 49": "10+", "Under 10": "&lt;10" };
+const alStage = (p) => (!p.al_rua ? null : p.al_rua >= 100 ? AL_ORDER[0] : p.al_rua >= 50 ? AL_ORDER[1] : p.al_rua >= 10 ? AL_ORDER[2] : AL_ORDER[3]);
+const codeBadge = (layer, code, tip, cls = "") => `<b class="ic-badge${cls}" title="${esc(tip)}" style="--c:${layerColor(layer)}">${code}</b>`;
+const hotelBadge = (p) => { const v = hotelStage(p); return v && v !== HOTEL_OPEN ? codeBadge(TURISMO, HOTEL_CODE[v], `Approved, no opening date: ${v.replace("Not open: ", "").toLowerCase()}`, " tm") : ""; };
+const pipBadge = (p) => { const v = pipStage(p); return v ? codeBadge("pip_ativo", PIP_CODE[v], `After the approval: ${v[0].toLowerCase()}${v.slice(1)}`, " tm") : ""; };
+/** The popup's line for these layers. */
+const followLine = (layerName, p, x) => {
+  const line = (html) => `<div class="lt">${html}</div>`, n = x?.next;
+  if (layerName === BASE) {
+    const d = gpDue(p);
+    return !d ? "" : line(`Planned completion <b>${esc(fmtDate(d.date))}</b>: ${d.left < 0 ? `${nDays(-d.left)} ago, and goporto.pt still lists the works as in progress. An agreed extension may not be shown there` : d.left ? `in ${nDays(d.left)}` : "today"}.`);
+  }
+  if (layerName === TURISMO) {
+    const v = hotelStage(p);
+    if (!v || v === HOTEL_OPEN) return "";
+    if (p.seguiu === "open") return line(`Likely open since <b>${esc(fmtDate(n.date))}</b>, as <b>${esc(n.name)}</b>: a hotel at the same spot that opened after this approval.`);
+    if (p.seguiu === "permit") return line(`Not open yet in Turismo de Portugal's data, but the plot has had a building permit since the approval: <b>${esc(n.name)}</b>, ${esc(fmtDate(n.date))}.`);
+    if (p.seguiu) return line("The approval is to extend or change a hotel.");
+    return line(`No opening date in Turismo de Portugal's data, <b>${nDays(Math.round((TODAY_UTC - Date.parse(p.data_parecer_tdp)) / 864e5))}</b> after the approval. It may have been dropped, or opened under another record.`);
+  }
+  if (layerName === "pip_ativo") {
+    if (n) return line(`Followed by ${n.layer === "obras_emcurso" ? "a building permit" : "an application"} on the same plot: <b>${esc(n.name)}</b>, ${esc(fmtDate(n.date))}.`);
+    return pipStage(p) ? line("No later application or permit found on this plot. Finished works leave the city's map, so there may have been one.") : "";
+  }
+  if (layerName === ALOJ && p.al_rua) return line(p.al_rua === 1 ? `The only short-term rental licence on ${esc(p.rua)}.`
+    : `One of <b>${p.al_rua.toLocaleString("en-GB")}</b> short-term rental licences on ${esc(p.rua)}, for up to ${p.al_hospedes.toLocaleString("en-GB")} guests in all.`);
+  return "";
 };
 // Applications in progress: how long they have waited next to similar ones (x.wait, lib/waiting.js).
 // The Waiting time filter: those with no decision in the bulletin, by time since they were entered.
@@ -2410,7 +2473,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${seenLine(layerName, id)}
+    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
     ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${borderLine(layerName, id)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
@@ -2951,6 +3014,14 @@ addParishes(entries);
 // one of the facet's layers, it lacks the field, or its value is still ticked.
 const PMOU_LAYERS = ["pip_ativo", "oper_curso", "obras_emcurso", "loteam_curso"];
 const FACETS = [
+  { field: "conclusao_gp", title: "GO Porto works deadline", layers: [BASE], order: DUE_ORDER, value: (p) => gpDue(p).state, has: (p) => !!gpDue(p),
+    tip: "Works on goporto.pt with a planned completion date; other contracts are not affected", icon: (v) => `<span class="wait-b due-b">${dueB(v, v, BASE)}</span>` },
+  { field: "hotel_espera", title: "Open or not yet", layers: [TURISMO], order: HOTEL_ORDER, value: hotelGroup, has: () => true, note: () => '<div class="due-note" data-what="hotels" hidden></div>',
+    tip: "Untick Already open to see only the hotels that have not opened; their badges on the map give the time since Turismo de Portugal's approval (5y+, 2y+, <2y)", icon: (v) => HOTEL_CODE[v] ? `<span class="wait-b">${codeBadge(TURISMO, HOTEL_CODE[v], v)}</span>` : "" },
+  { field: "pip_depois", title: "After the approval", layers: ["pip_ativo"], order: PIP_ORDER, value: pipStage, has: () => true, note: () => '<div class="due-note" data-what="approvals" hidden></div>',
+    tip: "A later application or permit on the same plot, else the approval's age", icon: (v) => PIP_CODE[v] ? `<span class="wait-b">${codeBadge("pip_ativo", PIP_CODE[v], v)}</span>` : "" },
+  { field: "al_na_rua", title: "Rentals on the same street", layers: [ALOJ], order: AL_ORDER, value: alStage, has: (p) => "rnal" in p,
+    icon: (v) => AL_CODE[v] ? `<span class="wait-b">${codeBadge(ALOJ, AL_CODE[v], v)}</span>` : "" },
   { field: "espera", title: "Waiting time", layers: [APPS], order: WAIT_ORDER, value: waitStage, has: () => true,
     tip: "Time since the application was entered, for those with no decision found in the city bulletin (read since 2020)", note: () => '<div class="due-note" hidden></div>',
     icon: (v) => WAIT_CODE[v] ? `<span class="wait-b">${waitBadge(v)}</span>` : "" },
@@ -3392,7 +3463,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
@@ -3616,7 +3687,7 @@ function updateFacetCounts() {
   // Most permits past their deadline, and the longest waits, are older than the Recent period: say so, with a way to see them.
   for (const note of document.querySelectorAll(".due-note")) {
     note.hidden = !state.recentOnly;
-    if (state.recentOnly) note.innerHTML = `Only ${note.closest(".facet").dataset.field === "espera" ? "applications" : "permits"} of the last ${state.days} days. <a>Show all dates</a>`;
+    if (state.recentOnly) note.innerHTML = `Only ${note.dataset.what || (note.closest(".facet").dataset.field === "espera" ? "applications" : "permits")} of the last ${state.days} days. <a>Show all dates</a>`;
   }
   return perLayer;
 }
@@ -3965,6 +4036,7 @@ function symbolKey(layerName, id, p) {
   return `<details class="symkey"><summary>Badges ${extra.map((h) => `<span class="k">${h}</span>`).join("")}</summary><ul>${rows.map(([k, t]) => `<li><span class="k">${k}</span><span>${esc(t)}</span></li>`).join("")}</ul></details>`;
 }
 function updateBadges() {
+  map.getContainer().classList.toggle("tm-on", map.getZoom() >= PBADGE_ZOOM); // the markers' time badges
   updateWorkLabels();
   badgeLayer.clearLayers();
   const zoomedIn = map.getZoom() >= BADGE_ZOOM;
