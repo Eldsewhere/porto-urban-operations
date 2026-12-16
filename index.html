@@ -77,7 +77,7 @@
   #themeBtn:hover, #minBtn:hover { background: var(--hover); color: var(--text); }
   h1 { padding-right: 40px; }
   #minBtn { display: none; position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg2); color: var(--muted); font: 18px/1 system-ui, sans-serif; cursor: pointer; }
-  h1 { font-size: 17px; margin: 0 0 2px; }
+  h1 { font-size: 15px; margin: 0 0 2px; }
   #meta { color: var(--muted); font-size: 12px; }
   #meta a { color: inherit; }
   .sect a { color: inherit; text-decoration: none; }
@@ -133,7 +133,10 @@
   .sect { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--line) 45%, var(--bg2)); cursor: pointer; }
   .sect:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
   .sect::after { content: none !important; }
-  .sect-group:not(.folded) > .sect { margin-bottom: 4px; }
+  /* an open section: heading and rows in one bordered box */
+  .sect-group:not(.folded) { margin-top: 8px; padding: 0 6px 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .sect-group:not(.folded):first-child { margin-top: 0; }
+  .sect-group:not(.folded) > .sect { margin: 0 -6px 4px; border-width: 0 0 1px; border-radius: 5px 5px 0 0; }
   /* "Only": show this section alone, whatever the other sections' checkboxes say */
   .sect .solo { order: 1; margin-left: auto; flex: none; padding: 1px 6px; border: 1px solid currentColor; border-radius: 9px; background: none;
     color: var(--muted); font: inherit; font-size: 9px; letter-spacing: .04em; cursor: pointer; opacity: .7; }
@@ -263,8 +266,21 @@
   /* "Near" button above it: on, only items within the chosen distance of the location */
   .near { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; }
   .near a { width: auto !important; min-width: 30px; padding: 0 8px; font: 600 12px/30px system-ui, sans-serif; cursor: pointer; text-decoration: none; }
-  .near a.leaflet-disabled { cursor: not-allowed; }
+  .near { position: relative; }
+  .near a.leaflet-disabled { cursor: help; }
+  /* what the button needs, shown when it is pressed before there is a point or a location */
+  .near-tip { position: absolute; right: 0; bottom: calc(100% + 8px); width: 230px; padding: 8px 10px; border-radius: 6px;
+    background: var(--text); color: var(--bg); font: 12.5px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgb(0 0 0 / .3);
+    opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .15s, transform .15s, visibility .15s; pointer-events: none; }
+  .near-tip::after { content: ""; position: absolute; right: 14px; top: 100%; border: 6px solid transparent; border-top-color: var(--text); }
+  .near-tip.show { opacity: 1; visibility: visible; transform: none; }
   .near a.on { background: #2563eb !important; color: #fff !important; }
+  /* highlighted: accent border and tint (also before it can be used: pressing it then explains how), a few pulses at load */
+  .near .leaflet-bar { border: 2px solid var(--accent) !important; border-radius: 6px; animation: near-pulse 1.8s ease-out .8s 3; }
+  .near a:not(.on) { background: color-mix(in srgb, var(--accent) 16%, var(--bg)) !important; color: var(--accent) !important; border-radius: 4px; }
+  .near a:not(.on):hover { background: color-mix(in srgb, var(--accent) 28%, var(--bg)) !important; }
+  @keyframes near-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent); } to { box-shadow: 0 0 0 12px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .near .leaflet-bar { animation: none; } }
   .near select { display: none; height: 30px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
     font: 12px system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   .near.on select { display: block; }
@@ -1486,7 +1502,7 @@ const SHOW_TABS = false; // Changes / Recent / All lists under the filters; hidd
 document.body.classList.toggle("no-tabs", !SHOW_TABS);
 // Upcoming checkboxes at start: auctions' "Open or upcoming" starts unticked (open auctions then follow Recent Only).
 const UPCOMING_AT_START = { transito: true, stcp: true, metro: true, leiloes: false };
-const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 90, recentOnly: true, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
+const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 30, recentOnly: true, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
 const DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 // Layers that start unticked when the page opens with "Recent Only" on (like the OpenStreetMap
 // ones): their items are mostly undated. Toggling "Recent Only" afterwards leaves them as they are.
@@ -1996,6 +2012,16 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (NEAR.pi
 let nearPopupWasOpen = false;
 map.on("preclick", () => { nearPopupWasOpen = !!map._popup && map.hasLayer(map._popup); });
 map.on("click", (e) => { if (NEAR.on && !nearPopupWasOpen && map.distance(NEAR.ll, e.latlng) > NEAR.r) nearOff(); });
+// The tip above the Near button, for a few seconds (or until the map is used).
+let nearTipTimer = 0;
+function nearTip(show = true) {
+  const t = NEAR.el?.querySelector(".near-tip");
+  if (!t) return;
+  clearTimeout(nearTipTimer);
+  t.classList.toggle("show", show);
+  if (show) nearTipTimer = setTimeout(() => t.classList.remove("show"), 7000);
+}
+map.on("movestart dblclick contextmenu", () => nearTip(false));
 const NearControl = L.Control.extend({
   options: { position: "bottomright" }, // added after the location button: sits above it
   onAdd() {
@@ -2003,14 +2029,15 @@ const NearControl = L.Control.extend({
     box.innerHTML = `<div class="leaflet-bar"><a href="#" role="button" class="leaflet-disabled" aria-disabled="true"
         title="Double-click or long-press a point on the map, or find your location (button below), to show only what is near it">Near</a></div>
       <select title="Distance from my location" aria-label="Distance from my location">${NEAR_CHOICES.map(([v, t]) =>
-        `<option value="${v}"${v === NEAR.r ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+        `<option value="${v}"${v === NEAR.r ? " selected" : ""}>${t}</option>`).join("")}</select>
+      <div class="near-tip" role="status"><b>Near</b> shows only what is around a point. <b>Double-click</b> the map (on a phone, <b>long-press</b>) to pick one, or use your location with the button below.</div>`;
     L.DomEvent.disableClickPropagation(box);
     L.DomEvent.disableScrollPropagation(box);
     NEAR.el = box;
     box.querySelector("a").addEventListener("click", (ev) => {
       ev.preventDefault();
       if (NEAR.pin) { nearClear(); return; } // a picked point: the button clears it
-      if (!NEAR.ll) return; // no location yet
+      if (!NEAR.ll) { nearTip(); return; } // no point or location yet: say how to get one
       NEAR.on = !NEAR.on;
       nearRedraw(NEAR.on);
     });
