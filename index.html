@@ -99,11 +99,19 @@
   .recent-only .layer-toggle { color: var(--text); }
   #filters .recent-only select { width: auto; padding: 2px 4px; }
   /* "Recent Only", "Show Days" and "Hide Badges" together, under the parish filter */
-  .toggles { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--muted); }
+  .toggles { display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
   .toggles .layer-toggle { color: var(--text); }
-  .toggles .days { margin-right: auto; }
-  #filters .toggles select { width: auto; padding: 2px 4px; }
+  .tg-row { display: flex; align-items: center; gap: 8px; }
+  #filters .toggles select { width: auto; padding: 2px 6px; }
+  /* the view options: one pill each, tinted when on */
+  .tg-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .toggles .pill { flex: 1 1 0; justify-content: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--bg2); font-size: 12px; white-space: nowrap; transition: border-color .12s, background .12s; }
+  .toggles .pill:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .toggles .pill:has(input:checked), .toggles .pill:has(input:indeterminate) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg2)); }
+  .toggles .pill input { width: 12px; height: 12px; }
   #badgeHint { font-size: 12px; }
+  #badgeHint:empty { display: none; }
   /* sub-filters for the PMOU layers: operation type and use type */
   #layers { display: grid; gap: 2px; }
   .sect { display: flex; align-items: center; gap: 8px; margin: 8px 0 3px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -451,12 +459,16 @@
     <input id="q" type="search" placeholder="Search process no., use, parish, street…" autocomplete="off">
     <select id="freg"><option value="">All parishes</option></select>
     <div class="toggles">
-      <label class="layer-toggle" title="Items whose own date (entry, decision, permit…) is in the last days you pick, or that first appeared in our data in that time"><input type="checkbox" id="recentOnly" checked> <b>Recent Only</b></label>
-      <span class="days"><select id="recentDays"></select> days</span>
-      <label class="layer-toggle"><input type="checkbox" id="badges"> <b>Show Days</b></label>
+      <div class="tg-row">
+        <label class="layer-toggle" title="Items whose own date (entry, decision, permit…) is in the last days you pick, or that first appeared in our data in that time"><input type="checkbox" id="recentOnly" checked> <b>Recent Only</b></label>
+        <span class="days"><select id="recentDays"></select> days</span>
+      </div>
+      <div class="tg-opts">
+        <label class="layer-toggle pill" title="Each marker's age in days, above it (zoomed in)"><input type="checkbox" id="badges"> Show Days</label>
+        <label class="layer-toggle pill" title="Hide the small badges on the map's markers and outlines (use, operation, stage, deadline…). The popups still list them."><input type="checkbox" id="hideBadges"> Hide Badges</label>
+        <label class="layer-toggle pill" title="Open every section of the layer list; untick to fold them all"><input type="checkbox" id="expandAll"> Expand All</label>
+      </div>
       <span id="badgeHint"></span>
-      <label class="layer-toggle" title="Hide the small badges on the map's markers and outlines (use, operation, stage, deadline…). The popups still list them."><input type="checkbox" id="hideBadges"> <b>Hide Badges</b></label>
-      <label class="layer-toggle" title="Open every section of the layer list; untick to fold them all"><input type="checkbox" id="expandAll"> <b>Expand All</b></label>
     </div>
     <div id="layers"></div>
   </section>
