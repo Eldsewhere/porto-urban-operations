@@ -61,6 +61,11 @@
   #loading .lbar { height: 6px; margin: 12px 0 8px; border-radius: 3px; background: var(--line); overflow: hidden; }
   #loading .lbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
   #loading .lmsg { font-size: 12px; color: var(--muted); }
+  /* "Showing all items…": over the page while a long redraw runs (Recent Only unticked, a longer period) */
+  #busy { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .28); cursor: progress; }
+  #busy .bbox { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--text); font-size: 14px; box-shadow: 0 4px 18px rgb(0 0 0 / .3); }
+  #busy .spin { width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: busy-spin .8s linear infinite; }
+  @keyframes busy-spin { to { transform: rotate(360deg); } }
   html, body { height: 100%; margin: 0; }
   body { display: flex; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
   #side { position: relative; width: var(--side-w, 420px); min-width: 320px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--bg); }
@@ -4274,11 +4279,33 @@ $("#freg").addEventListener("change", (ev) => {
 });
 $("#recentDays").innerHTML = dayOptions();
 $("#recentOnly").checked = state.recentOnly;
+// A long redraw (every item on the map): a "busy" box over the page first, gone once the map is drawn
+// and the page answers again.
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+let busyRuns = 0;
+async function withBusy(msg, fn) {
+  let el = $("#busy");
+  if (!el) {
+    document.body.insertAdjacentHTML("beforeend", '<div id="busy" role="status" aria-live="polite"><div class="bbox"><span class="spin" aria-hidden="true"></span><span class="bmsg"></span></div></div>');
+    el = $("#busy");
+  }
+  el.querySelector(".bmsg").textContent = msg;
+  busyRuns++;
+  await nextFrame(); await nextFrame(); // shown before the work blocks the page
+  try { fn(); } finally {
+    await nextFrame(); // the map drawn
+    if (!--busyRuns) el.remove();
+  }
+}
 $("#recentOnly").addEventListener("change", (ev) => {
   state.recentOnly = ev.target.checked;
-  applyFilters();
+  state.recentOnly ? applyFilters() : withBusy("Showing all items…", applyFilters);
 });
-$("#recentDays").addEventListener("change", (ev) => { state.days = +ev.target.value; applyFilters(); });
+$("#recentDays").addEventListener("change", (ev) => {
+  const longer = +ev.target.value > state.days;
+  state.days = +ev.target.value;
+  longer && state.recentOnly ? withBusy(`Showing the last ${state.days} days…`, applyFilters) : applyFilters();
+});
 $("#layers").addEventListener("click", (ev) => {
   if (!ev.target.closest(".due-note a")) return;
   ev.preventDefault();
