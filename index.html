@@ -111,6 +111,11 @@
   /* "No time stamp": the heading over the sections whose items have no dates */
   .sect-sub { margin: 14px 0 0; padding: 6px 0 2px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text2); }
   .sect .sect-all { flex: none; margin: 0; width: 13px; height: 13px; cursor: pointer; }
+  /* fold a section to its heading (remembered in the browser) */
+  .sect .fold { flex: none; width: 14px; margin: 0 -4px 0 -2px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 10px; line-height: 1; cursor: pointer; transition: transform .12s; }
+  .sect .fold:hover { color: var(--accent); }
+  .sect-group.folded .fold { transform: rotate(-90deg); }
+  .sect-group.folded > :not(.sect) { display: none !important; }
   /* "Only": show this section alone, whatever the other sections' checkboxes say */
   .sect .solo { order: 1; margin-left: auto; flex: none; padding: 1px 6px; border: 1px solid currentColor; border-radius: 9px; background: none;
     color: var(--muted); font: inherit; font-size: 9px; letter-spacing: .04em; cursor: pointer; opacity: .7; }
@@ -3347,7 +3352,7 @@ const freshDot = (fetched) => {
 // the section's layer toggles (not its sub-filters) on or off. Its "Only" button shows that
 // section alone (its own checkboxes still apply); pressed again, every section's checkboxes count.
 const sectSlug = (title) => title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const sectHead = (title, url, fetched, key = sectSlug(title), note = "") => `<div class="sect"><input type="checkbox" class="sect-all" title="All of ${esc(title)} on / off" aria-label="All of ${esc(title)}">${url
+const sectHead = (title, url, fetched, key = sectSlug(title), note = "") => `<div class="sect"><button type="button" class="fold" data-sect="${esc(key)}" aria-expanded="true" title="Fold / unfold ${esc(title)}">&#9662;</button><input type="checkbox" class="sect-all" title="All of ${esc(title)} on / off" aria-label="All of ${esc(title)}">${url
   ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="${note ? `${esc(note)}. ` : ""}Source: ${esc(url)}">${esc(title)} <span aria-hidden="true">&#8599;</span></a>`
   : esc(title)}<button type="button" class="solo" data-sect="${esc(key)}" aria-pressed="${state.solo === key}" title="Show only ${esc(title)}; press again to show every section as its checkboxes say">Only</button>${freshDot(fetched)}</div>`;
 // The section a layer is in (its "Only" key).
@@ -3613,6 +3618,17 @@ ${IDL_KINDS.map(([k, t]) => `
     ${iconSw(dv.color, HOUSE_SVG, k === "approx" ? " est" : "")}${esc(t)}<span class="n" id="idl-n-${dv.key}-${k}">${dv.items.filter((i) => i.kind === k).length}</span></label>`).join("")}
   <div class="sect-note">Dated by when a development first appears in our downloads (since ${esc(fmtDate(dv.data.baseline || ""))}).</div></div>`).join("");
 orderSections();
+syncFolds();
+}
+// Folded sections: only their heading shows. Kept in the browser.
+const FOLDED = new Set();
+try { for (const k of JSON.parse(localStorage.getItem("folded") || "[]")) FOLDED.add(k); } catch { /* none */ }
+function syncFolds() {
+  for (const b of document.querySelectorAll("#layers .sect .fold")) {
+    const on = FOLDED.has(b.dataset.sect);
+    b.closest(".sect-group").classList.toggle("folded", on);
+    b.setAttribute("aria-expanded", String(!on));
+  }
 }
 drawSidebar();
 // "Only": the pressed section is marked, the others dimmed.
@@ -3635,6 +3651,14 @@ $("#layers").addEventListener("click", (ev) => {
     tg.classList.toggle("open", open);
     tg.setAttribute("aria-expanded", open);
     tg.closest("label").nextElementSibling.hidden = !open;
+    return;
+  }
+  const f = ev.target.closest(".sect .fold");
+  if (f) {
+    ev.preventDefault();
+    FOLDED.has(f.dataset.sect) ? FOLDED.delete(f.dataset.sect) : FOLDED.add(f.dataset.sect);
+    try { localStorage.setItem("folded", JSON.stringify([...FOLDED])); } catch { /* not remembered */ }
+    syncFolds();
     return;
   }
   const b = ev.target.closest(".solo");
