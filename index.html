@@ -101,8 +101,13 @@
   /* "Recent Only", "Show Days" and "Hide Badges" together, under the parish filter */
   .toggles { display: grid; gap: 8px; font-size: 13px; color: var(--muted); }
   .toggles .layer-toggle { color: var(--text); }
-  .tg-row { display: flex; align-items: center; gap: 8px; }
-  #filters .toggles select { width: auto; padding: 2px 6px; }
+  /* Recent Only: one bar, the checkbox on the left and its period on the right (dimmed when off) */
+  .tg-row { display: flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); transition: border-color .12s, background .12s; }
+  .tg-row:has(#recentOnly:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg2)); }
+  .tg-row .layer-toggle { flex: 1; padding: 3px 0; }
+  .tg-row .days { display: flex; align-items: center; gap: 6px; padding-left: 10px; border-left: 1px solid var(--line); font-size: 12px; transition: opacity .12s; }
+  .tg-row:not(:has(#recentOnly:checked)) .days { opacity: .45; }
+  #filters .toggles select { width: auto; padding: 2px 6px; border-radius: 5px; }
   /* the view options: one pill each, tinted when on */
   .tg-opts { display: flex; flex-wrap: wrap; gap: 6px; }
   .toggles .pill { flex: 1 1 0; justify-content: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px;
@@ -461,7 +466,7 @@
     <div class="toggles">
       <div class="tg-row">
         <label class="layer-toggle" title="Items whose own date (entry, decision, permit…) is in the last days you pick, or that first appeared in our data in that time"><input type="checkbox" id="recentOnly" checked> <b>Recent Only</b></label>
-        <span class="days"><select id="recentDays"></select> days</span>
+        <span class="days">last <select id="recentDays"></select> days</span>
       </div>
       <div class="tg-opts">
         <label class="layer-toggle pill" title="Each marker's age in days, above it (zoomed in)"><input type="checkbox" id="badges"> Show Days</label>
