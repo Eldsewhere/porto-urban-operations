@@ -112,10 +112,15 @@
   .sect-sub { margin: 14px 0 0; padding: 6px 0 2px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text2); }
   .sect .sect-all { flex: none; margin: 0; width: 13px; height: 13px; cursor: pointer; }
   /* fold a section to its heading (remembered in the browser) */
-  .sect .fold { flex: none; width: 14px; margin: 0 -4px 0 -2px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 10px; line-height: 1; cursor: pointer; transition: transform .12s; }
+  .sect .fold { flex: none; width: 14px; margin: 0 -4px 0 -2px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: transform .12s; }
   .sect .fold:hover { color: var(--accent); }
   .sect-group.folded .fold { transform: rotate(-90deg); }
   .sect-group.folded > :not(.sect) { display: none !important; }
+  /* the heading as a box: a border and a background, the whole of it folds the section */
+  .sect { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: color-mix(in srgb, var(--line) 45%, var(--bg2)); cursor: pointer; }
+  .sect:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .sect::after { content: none !important; }
+  .sect-group:not(.folded) > .sect { margin-bottom: 4px; }
   /* "Only": show this section alone, whatever the other sections' checkboxes say */
   .sect .solo { order: 1; margin-left: auto; flex: none; padding: 1px 6px; border: 1px solid currentColor; border-radius: 9px; background: none;
     color: var(--muted); font: inherit; font-size: 9px; letter-spacing: .04em; cursor: pointer; opacity: .7; }
@@ -3655,7 +3660,9 @@ $("#layers").addEventListener("click", (ev) => {
     tg.closest("label").nextElementSibling.hidden = !open;
     return;
   }
-  const f = ev.target.closest(".sect .fold");
+  // the fold caret, or anywhere on the heading that is not its checkbox, link or buttons
+  const hd = ev.target.closest(".sect");
+  const f = ev.target.closest(".sect .fold") || (hd && !ev.target.closest("input, a, button, .fresh") ? hd.querySelector(".fold") : null);
   if (f) {
     ev.preventDefault();
     OPEN.has(f.dataset.sect) ? OPEN.delete(f.dataset.sect) : OPEN.add(f.dataset.sect);
