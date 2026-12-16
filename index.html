@@ -456,6 +456,7 @@
       <label class="layer-toggle"><input type="checkbox" id="badges"> <b>Show Days</b></label>
       <span id="badgeHint"></span>
       <label class="layer-toggle" title="Hide the small badges on the map's markers and outlines (use, operation, stage, deadline…). The popups still list them."><input type="checkbox" id="hideBadges"> <b>Hide Badges</b></label>
+      <label class="layer-toggle" title="Open every section of the layer list; untick to fold them all"><input type="checkbox" id="expandAll"> <b>Expand All</b></label>
     </div>
     <div id="layers"></div>
   </section>
@@ -3635,7 +3636,19 @@ function syncFolds() {
     b.closest(".sect-group").classList.toggle("folded", on);
     b.setAttribute("aria-expanded", String(!on));
   }
+  // "Expand All": ticked when every section is open, half when some are
+  const keys = [...document.querySelectorAll("#layers .sect .fold")].map((b) => b.dataset.sect), open = keys.filter((k) => OPEN.has(k)).length;
+  const ea = $("#expandAll");
+  ea.checked = open > 0 && open === keys.length;
+  ea.indeterminate = open > 0 && open < keys.length;
 }
+const saveOpen = () => { try { localStorage.setItem("openSections", JSON.stringify([...OPEN])); } catch { /* not remembered */ } };
+$("#expandAll").addEventListener("change", (ev) => {
+  OPEN.clear();
+  if (ev.target.checked) for (const b of document.querySelectorAll("#layers .sect .fold")) OPEN.add(b.dataset.sect);
+  saveOpen();
+  syncFolds();
+});
 drawSidebar();
 // "Only": the pressed section is marked, the others dimmed.
 function syncSolo() {
@@ -3665,7 +3678,7 @@ $("#layers").addEventListener("click", (ev) => {
   if (f) {
     ev.preventDefault();
     OPEN.has(f.dataset.sect) ? OPEN.delete(f.dataset.sect) : OPEN.add(f.dataset.sect);
-    try { localStorage.setItem("openSections", JSON.stringify([...OPEN])); } catch { /* not remembered */ }
+    saveOpen();
     syncFolds();
     return;
   }
