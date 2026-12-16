@@ -3341,16 +3341,16 @@ const SECTIONS = [
   { title: "CM Porto: planning decisions", key: "planning-department-decisions-2020", note: "Since 2020", url: PARECERES_PAGE, layers: (n) => n === PARECERES },
   // Built from the planning decisions and the Boletim Municipal: land entering and leaving the public domain,
   // decisions with a demolition.
-  { title: "CM Porto: Extras", key: "cm-porto-extras", note: "Since 2020", url: PARECERES_PAGE, layers: (n) => n === CEDENCIAS || n === DESAF || n === DEMOLICOES },
+  { title: "CM Porto: extras", key: "cm-porto-extras", note: "Since 2020", url: PARECERES_PAGE, layers: (n) => n === CEDENCIAS || n === DESAF || n === DEMOLICOES },
   // Affordable housing: Porto Vivo's homes for affordable rent (its draws), and the planning decisions about
   // affordable or controlled-cost housing (from the planning decisions, since 2020).
-  { title: "Affordable housing", key: "affordable-housing", url: PORTOVIVO_PAGE, layers: (n) => n === PORTOVIVO || n === ACESSIVEL },
+  { title: "Porto Vivo & CM Porto: affordable housing", key: "affordable-housing", url: PORTOVIVO_PAGE, layers: (n) => n === PORTOVIVO || n === ACESSIVEL },
   { title: "Turismo de Portugal: hotels and short-term rentals", key: "turismo-de-portugal-hotels", url: "https://dadosabertos.turismodeportugal.pt/", layers: (n) => n === TURISMO || n === ALOJ },
   { title: "Leilões: property auctions", key: "leiloes-property-auctions", url: "https://www.e-leiloes.pt/", layers: (n) => n === LEILOES },
   { title: "STCP: bus service changes", key: "stcp-bus-service-changes", url: "https://stcp.pt/pt/viajar/alteracoes-de-servico", layers: (n) => n === STCP },
   { title: "Metro do Porto: works zones", key: "metro-do-porto-works-zones", url: "https://novaslinhas.metrodoporto.pt/", layers: (n) => n === METRO },
   // News: the city's own (porto.pt) and Público's local news, a row each, each with its own filters under it.
-  { title: "News", key: "news-2024", note: "Since 2024", layers: (n) => n === PORTOPT || n === PUBLICO },
+  { title: "Público & Porto.: local news", key: "news-2024", note: "Since 2024", layers: (n) => n === PORTOPT || n === PUBLICO },
   { title: "Porto de Tradição: historic shops", key: "porto-de-tradicao", url: TRADICAO_PAGE, layers: (n) => n === TRADICAO },
   { title: "Património: classified heritage", key: "heritage-patrimonio-cultural", url: "https://geo.patrimoniocultural.gov.pt/", layers: (n) => HERITAGE.includes(n) },
 ];
