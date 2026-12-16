@@ -3620,12 +3620,14 @@ ${IDL_KINDS.map(([k, t]) => `
 orderSections();
 syncFolds();
 }
-// Folded sections: only their heading shows. Kept in the browser.
-const FOLDED = new Set();
-try { for (const k of JSON.parse(localStorage.getItem("folded") || "[]")) FOLDED.add(k); } catch { /* none */ }
+// Folded sections: only their heading shows. At first every section is folded but the top one;
+// the ones opened since are kept in the browser (a section new to the page starts folded).
+let OPEN = null;
+try { const v = localStorage.getItem("openSections"); if (v) OPEN = new Set(JSON.parse(v)); } catch { /* none kept */ }
 function syncFolds() {
+  if (!OPEN) OPEN = new Set([document.querySelector("#layers .sect .fold")?.dataset.sect].filter(Boolean));
   for (const b of document.querySelectorAll("#layers .sect .fold")) {
-    const on = FOLDED.has(b.dataset.sect);
+    const on = !OPEN.has(b.dataset.sect);
     b.closest(".sect-group").classList.toggle("folded", on);
     b.setAttribute("aria-expanded", String(!on));
   }
@@ -3656,8 +3658,8 @@ $("#layers").addEventListener("click", (ev) => {
   const f = ev.target.closest(".sect .fold");
   if (f) {
     ev.preventDefault();
-    FOLDED.has(f.dataset.sect) ? FOLDED.delete(f.dataset.sect) : FOLDED.add(f.dataset.sect);
-    try { localStorage.setItem("folded", JSON.stringify([...FOLDED])); } catch { /* not remembered */ }
+    OPEN.has(f.dataset.sect) ? OPEN.delete(f.dataset.sect) : OPEN.add(f.dataset.sect);
+    try { localStorage.setItem("openSections", JSON.stringify([...OPEN])); } catch { /* not remembered */ }
     syncFolds();
     return;
   }
