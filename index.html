@@ -98,7 +98,7 @@
   .recent-only { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
   .recent-only .layer-toggle { color: var(--text); }
   #filters .recent-only select { width: auto; padding: 2px 4px; }
-  /* "Recent Only" and "Show Days" on one line, under the parish filter */
+  /* "Recent Only", "Show Days" and "Hide Badges" together, under the parish filter */
   .toggles { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; color: var(--muted); }
   .toggles .layer-toggle { color: var(--text); }
   .toggles .days { margin-right: auto; }
@@ -160,6 +160,8 @@
   .bmew .ic-badge.tm, .basew .ic-badge.tm { top: -10px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); min-width: 18px; padding: 0 3px; }
   .leaflet-marker-icon .ic-badge.tm, .pop-head .ic-badge.tm { display: none; }
   .tm-on .leaflet-marker-icon .ic-badge.tm { display: block; }
+  /* "Hide Badges": none on the map (the filters and popups keep theirs; the day badges have "Show Days") */
+  .no-badges .leaflet-marker-icon :is(.ic-badge, .ic-out), .no-badges .leaflet-marker-icon:is(.wbadge, .pbadge) { display: none !important; }
   .wait-b { display: inline-flex; justify-content: center; width: 34px; flex: none; margin-right: 4px; }
   .wait-b.due-b { width: 52px; }
   .wait-b .ic-badge { position: static; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 9.5px; line-height: 16px; }
@@ -205,6 +207,13 @@
   .leaflet-popup-content { max-height: 340px; overflow: auto; }
   .pop h3 { padding-right: 28px; } /* room for the close button */
   .leaflet-container a.leaflet-popup-close-button { top: 6px; right: 6px; width: 28px; height: 28px; font: 22px/26px sans-serif; color: var(--text2); background: var(--hover); border-radius: 50%; }
+  /* the strip along a popup's top edge that moves it (above the scrolling content, whose text stays selectable) */
+  .pop-drag { position: absolute; top: 0; left: 0; right: 40px; height: 14px; cursor: move; touch-action: none; user-select: none; }
+  .pop-drag::before { content: ""; position: absolute; top: 5px; left: calc(50% + 20px); width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--muted); opacity: .5; }
+  .pop-drag:hover::before, .pop-moving .pop-drag::before { opacity: 1; }
+  .leaflet-popup.pop-moved .leaflet-popup-tip-container { display: none; } /* it no longer points at the item */
+  .leaflet-popup.pop-kept { transition: none; } /* takes the dragged popup's place at once, no fade */
+  .pop-kept .pop-back { display: none; } /* the way back belongs to the popup opened last */
   /* Leaflet in the dark theme */
   .leaflet-container { background: var(--map-bg); }
   .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip { background: var(--bg); color: var(--text); }
@@ -436,6 +445,7 @@
       <span class="days"><select id="recentDays"></select> days</span>
       <label class="layer-toggle"><input type="checkbox" id="badges"> <b>Show Days</b></label>
       <span id="badgeHint"></span>
+      <label class="layer-toggle" title="Hide the small badges on the map's markers and outlines (use, operation, stage, deadline…). The popups still list them."><input type="checkbox" id="hideBadges"> <b>Hide Badges</b></label>
     </div>
     <div id="layers"></div>
   </section>
@@ -1448,7 +1458,7 @@ const SHOW_TABS = false; // Changes / Recent / All lists under the filters; hidd
 document.body.classList.toggle("no-tabs", !SHOW_TABS);
 // Upcoming checkboxes at start: auctions' "Open or upcoming" starts unticked (open auctions then follow Recent Only).
 const UPCOMING_AT_START = { transito: true, stcp: true, metro: true, leiloes: false };
-const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 90, recentOnly: true, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false };
+const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 90, recentOnly: true, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
 const DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 // Layers that start unticked when the page opens with "Recent Only" on (like the OpenStreetMap
 // ones): their items are mostly undated. Toggling "Recent Only" afterwards leaves them as they are.
@@ -2583,7 +2593,81 @@ L.DomEvent.disableClickPropagation(sheet);
 L.DomEvent.disableScrollPropagation(sheet);
 sheet.querySelector(".sheet-close").addEventListener("click", () => map.closePopup());
 const adjustPan = L.Popup.prototype._adjustPan;
-L.Popup.include({ _adjustPan() { if (!mobile.matches) adjustPan.call(this); } });
+L.Popup.include({ _adjustPan() { if (!mobile.matches && !this._moved) adjustPan.call(this); } });
+// A popup can be dragged by the strip along its top edge; a double click there puts it back. _moved is how
+// far it is from its usual place (pixels): it keeps that distance from its item as the map moves, and
+// loses it when closed (kept when the same item's popup is only reopened, as when a group splits).
+// A dragged popup stays when another opens or the map is clicked: keepPopup puts a copy that Leaflet
+// does not close in its place (in kept), and the next popup opens beside it. Only its × closes it.
+const popupPosition = L.Popup.prototype._updatePosition;
+L.Popup.include({ _updatePosition() {
+  popupPosition.call(this);
+  if (!this._map) return;
+  this._container.classList.toggle("pop-moved", !!this._moved);
+  if (!this._moved) return;
+  this._containerLeft += this._moved.x;
+  this._containerBottom -= this._moved.y;
+  this._container.style.left = `${this._containerLeft}px`;
+  this._container.style.bottom = `${this._containerBottom}px`;
+} });
+let keptMove = null; // { key, moved } of a popup closed by withNav
+const kept = new Set(); // the copies: popups with keptOf, the popup each one replaces
+let dropPopup = false; // the popup is being closed for good (×, Escape, Back): no copy
+let popupTop = 0; // z-index of the popup in front
+const toFront = (popup) => { const el = popup.getElement(); if (el) el.style.zIndex = ++popupTop; };
+const popupKey = (popup) => popup.getElement()?.querySelector(".pop")?.dataset.key;
+function dropping(fn) { dropPopup = true; try { return fn(); } finally { dropPopup = false; } }
+const closeOpenPopup = map.closePopup;
+map.closePopup = function (...a) { return dropping(() => closeOpenPopup.apply(this, a)); };
+function keepPopup(popup) {
+  const content = popup.getElement()?.querySelector(".leaflet-popup-content");
+  if (!content) return;
+  const box = document.createElement("div");
+  box.append(...content.childNodes); // as it was: what was unfolded stays so
+  const src = popup._source?.members ? popup._source : popup.pager;
+  const copy = L.popup({ ...popup.options, autoClose: false, closeOnClick: false, closeOnEscapeKey: false, autoPan: false,
+    className: `${popup.options.className || ""} pop-kept`, offset: L.point(popup.options.offset).add(popup._getAnchor()) });
+  copy.keptOf = popup;
+  copy._moved = popup._moved;
+  if (src) copy.pager = { members: [...src.members], page: src.page, where: src.where, offMap: src.offMap }; // its own pages
+  kept.add(copy);
+  copy.setLatLng(popup.getLatLng()).setContent(box).addTo(map);
+  popup.getElement().style.display = "none"; // it would fade out behind the copy
+  addDragStrip(copy);
+  toFront(copy);
+}
+function movePopup(popup, moved) { popup._moved = moved; popup._updatePosition(); }
+function addDragStrip(popup) {
+  const box = popup.getElement();
+  if (!box || box.querySelector(".pop-drag")) return;
+  const strip = L.DomUtil.create("div", "pop-drag", box);
+  strip.title = "Drag to move: it then stays open beside the next ones. Double-click to put back.";
+  box.addEventListener("pointerdown", () => toFront(popup), true);
+  // the × closes a dragged popup for good
+  box.querySelector(".leaflet-popup-close-button")?.addEventListener("click", (ev) => {
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    dropping(() => popup.close());
+  }, true);
+  let from = null;
+  strip.addEventListener("pointerdown", (ev) => {
+    if (ev.button) return;
+    ev.preventDefault();
+    const m = popup._moved || { x: 0, y: 0 }, s = strip.getBoundingClientRect(), v = map.getContainer().getBoundingClientRect();
+    // the strip stays on the map, so the popup can always be dragged back
+    from = { x: ev.clientX - m.x, y: ev.clientY - m.y, minX: m.x + v.left + 60 - s.right, maxX: m.x + v.right - 60 - s.left,
+      minY: m.y + v.top - s.top, maxY: m.y + v.bottom - s.bottom };
+    strip.setPointerCapture(ev.pointerId);
+    box.classList.add("pop-moving");
+  });
+  strip.addEventListener("pointermove", (ev) => {
+    if (!from) return;
+    const x = Math.round(Math.min(from.maxX, Math.max(from.minX, ev.clientX - from.x)));
+    const y = Math.round(Math.min(from.maxY, Math.max(from.minY, ev.clientY - from.y)));
+    if (popup._moved || Math.hypot(x, y) > 3) movePopup(popup, { x, y }); // not on a mere click
+  });
+  for (const t of ["pointerup", "pointercancel"]) strip.addEventListener(t, () => { from = null; box.classList.remove("pop-moving"); });
+  strip.addEventListener("dblclick", () => movePopup(popup, null));
+}
 // Going from a popup to an overlapping item keeps the way back: each such jump pushes
 // where it came from (an item, or a grouped marker at a page), and the next popup gets a
 // Back button. Opening or closing a popup any other way forgets it.
@@ -2601,6 +2685,7 @@ function withNav(fn) {
 function goBack() {
   const v = navStack.pop();
   if (!v) return;
+  if (curPopup?._moved) map.closePopup(); // Back replaces it
   withNav(() => v.cluster ? openClusterAt(v.cluster, v.page) : v.offMap ? openOffMap(...v.offMap) : focusFeature(...v.focus));
 }
 // The popup's content was (re)drawn: add the Back button, move it to the sheet on mobile,
@@ -2673,6 +2758,10 @@ function drawPlace(p, k) {
   else if (isExact(p, layerOfKey(k)) && S.doors?.[k] != null) placeHl = building({ type: "area", rings: [S.blds[S.doors[k]]] });
   if (placeHl) placeHl.addTo(map);
 }
+function setStreetView(popup, content) {
+  const ll = popup.getLatLng();
+  if (ll) for (const a of content.querySelectorAll("a.sv")) { a.href = svUrl(ll.lat, ll.lng); a.hidden = false; }
+}
 function afterPopupContent(popup) {
   const content = popup.getElement()?.querySelector(".leaflet-popup-content");
   if (!content) return;
@@ -2681,8 +2770,7 @@ function afterPopupContent(popup) {
     if (!bar) { bar = document.createElement("div"); bar.className = "popnav"; content.prepend(bar); }
     bar.insertAdjacentHTML("afterbegin", '<button type="button" class="pop-back" title="Back to the previous item">&larr; Back</button>');
   }
-  const ll = popup.getLatLng();
-  if (ll) for (const a of content.querySelectorAll("a.sv")) { a.href = svUrl(ll.lat, ll.lng); a.hidden = false; }
+  setStreetView(popup, content);
   const key = content.querySelector(".pop")?.dataset.key;
   if (mobile.matches) {
     sheetBody.replaceChildren(...content.childNodes);
@@ -2692,13 +2780,26 @@ function afterPopupContent(popup) {
   showPlaceOf(key);
 }
 map.on("popupopen", (e) => {
+  if (e.popup.keptOf) return;
   curPopup = e.popup;
+  e.popup.getElement().style.display = "";
+  toFront(e.popup);
   openCluster = e.popup._source?.members ? e.popup._source : e.popup.pager || null;
   map.getContainer().classList.add("pop-open");
+  addDragStrip(e.popup);
   afterPopupContent(e.popup);
+  // The same item's dragged copy makes way for it.
+  const key = popupKey(e.popup) ?? (mobile.matches ? openItem : null);
+  for (const c of [...kept]) if (c.keptOf === e.popup || (key && popupKey(c) === key)) c.remove();
+  if (keptMove && keptMove.key === openItem) movePopup(e.popup, keptMove.moved);
+  keptMove = null;
 });
 map.on("popupclose", (e) => {
+  if (kept.delete(e.popup)) return;
+  if (e.popup._moved && !dropPopup && !mobile.matches) keepPopup(e.popup);
   if (curPopup === e.popup) { curPopup = null; openCluster = null; }
+  keptMove = navigating && e.popup._moved ? { key: openItem, moved: e.popup._moved } : null;
+  e.popup._moved = null;
   if (!navigating) { navStack.length = 0; for (const m of clusters) m.page = 0; }
   sheetBody.replaceChildren();
   clearTimeout(hoverT);
@@ -2735,7 +2836,8 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.targ
 document.addEventListener("click", (ev) => {
   const li = ev.target.closest(".pop .overlap li[data-layer], .pop .overlap li[data-cons], .pop .tl li[data-layer]");
   if (!li) return;
-  const from = viewOf(curPopup);
+  // From a dragged popup: it stays, so there is no way back to keep.
+  const from = curPopup && !curPopup._moved && curPopup.getElement()?.contains(li) || mobile.matches ? viewOf(curPopup) : null;
   if (li.dataset.cons === undefined && from) { // an item: remember where we came from
     const before = curPopup;
     navStack.push(from);
@@ -2986,10 +3088,16 @@ document.addEventListener("click", (ev) => {
   const b = ev.target.closest(".popnav button");
   if (!b) return;
   if (b.classList.contains("pop-back")) { goBack(); return; }
-  const m = openCluster;
+  const copy = [...kept].find((c) => c.getElement()?.contains(b)); // a dragged popup turns its own pages
+  const m = copy ? copy.pager : openCluster;
   const page = m && m.page + (b.classList.contains("pg-next") ? 1 : -1);
   if (!m || page < 0 || page >= m.members.length) return;
   m.page = page;
+  if (copy) {
+    copy.setContent(clusterHtml(m, m.offMap ? "not on the map" : undefined));
+    setStreetView(copy, copy.getElement());
+    return;
+  }
   curPopup.update();
   afterPopupContent(curPopup);
 });
@@ -3913,6 +4021,7 @@ const workLabelLayer = L.layerGroup().addTo(map);
 const midOfLine = (lf) => { const pts = (lf.getLatLngs ? lf.getLatLngs() : [lf.getLatLng()]).flat(3); return pts[Math.floor(pts.length / 2)] || lf.getBounds().getCenter(); };
 function updateWorkLabels() {
   workLabelLayer.clearLayers();
+  if (state.hideBadges) return;
   if (map.getZoom() < WLABEL_ZOOM) return;
   const view = map.getBounds().pad(0.1);
   // One badge per stretch: the lines and outlines of one requester that touch (a corner within JOIN_M
@@ -4087,6 +4196,17 @@ $("#layers").addEventListener("click", (ev) => {
   $("#recentOnly").click(); // as unticking Recent Only
 });
 $("#badges").addEventListener("change", (ev) => { state.badges = ev.target.checked; updateBadges(); });
+// "Hide Badges" (class no-badges, and updateWorkLabels): remembered in this browser, as the theme is.
+function setHideBadges(on) {
+  state.hideBadges = $("#hideBadges").checked = on;
+  map.getContainer().classList.toggle("no-badges", on);
+}
+try { setHideBadges(localStorage.getItem("hideBadges") === "1"); } catch { /* no storage: shown */ }
+$("#hideBadges").addEventListener("change", (ev) => {
+  setHideBadges(ev.target.checked);
+  try { localStorage.setItem("hideBadges", state.hideBadges ? "1" : "0"); } catch { /* not remembered */ }
+  updateWorkLabels();
+});
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; render(); }));
 
 // ---------- focus ----------
