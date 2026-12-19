@@ -873,7 +873,7 @@ function studyYear(p) {
 // Where a study's area comes from (the Outline filter).
 const OUTLINE_ORDER = ["Area on the city's map", "Area traced from its PDF (dashed)", "No area, a marker"];
 const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ? 1 : 2];
-// What a study's PDF draws (the Drawing filter; data/estudos-limite.json).
+// What a study's PDF draws (the Current & Future filter; data/estudos-limite.json).
 const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
@@ -3394,7 +3394,7 @@ const FACETS = [
   { field: "limite_estudo", title: "Outline", layers: ["Estud_proj"], order: OUTLINE_ORDER, value: studyOutline, has: () => true, // solid: the city's; dashed: the limit traced from a PDF; a marker: none
     tip: "Where the area comes from: the city's map, or traced from the project's PDF (dashed on the map)",
     icon: (v) => `<span class="sw" style="box-sizing:border-box;${v === OUTLINE_ORDER[2] ? `border-radius:50%;background:${STUDY_COLOR}` : `background:${STUDY_COLOR}66;border:2px ${v === OUTLINE_ORDER[1] ? "dashed" : "solid"} #eab308`}"></span>` },
-  { field: "desenho_estudo", title: "Drawing", layers: ["Estud_proj"], order: DRAWING_ORDER, value: studyDrawing, has: () => true,
+  { field: "desenho_estudo", title: "Current & Future", layers: ["Estud_proj"], order: DRAWING_ORDER, value: studyDrawing, has: () => true,
     tip: "Whether the PDF draws the proposed buildings, streets or gardens, or only marks the area",
     icon: (v) => DRAWING_ORDER.includes(v) ? `<span class="sw" style="box-sizing:border-box;border:2px solid ${STUDY_COLOR};background:${v === DRAWING_ORDER[0] ? STUDY_COLOR : "transparent"}"></span>` : "" },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
@@ -3511,7 +3511,7 @@ const facetValues = (fc) => {
 // - planning department decisions (about 13,000 items, all months old): every kind of request;
 // - heritage, the classified buildings: every grade; the historic shops (Porto de Tradição): open and closed; the museums: every theme;
 // - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked;
-// - the studies whose PDF only outlines the area (the Drawing filter).
+// - the studies whose PDF only outlines the area (the Current & Future filter).
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
 const startsOff = (fc, v, opened = openedOn(fc.layers)) => !opened && ((fc === PAR_DECISION_FACET)
