@@ -80,6 +80,12 @@
   #grip::before { content: ""; display: block; width: 40px; height: 4px; margin: 6px auto 0; border-radius: 2px; background: var(--grip); }
   #themeBtn { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg2); color: var(--muted); font: 16px/1 system-ui, sans-serif; cursor: pointer; }
   #themeBtn:hover, #minBtn:hover { background: var(--hover); color: var(--text); }
+  /* Local / Published switch: only when the page is opened from disk */
+  #viewSw { display: inline-flex; margin-top: 6px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  #viewSw[hidden] { display: none; }
+  #viewSw button { padding: 2px 10px; border: 0; background: var(--bg2); color: var(--muted); font: 600 11.5px/1.6 system-ui, sans-serif; cursor: pointer; }
+  #viewSw button + button { border-left: 1px solid var(--line); }
+  #viewSw button[aria-pressed="true"] { background: var(--accent, #2563eb); color: #fff; }
   h1 { padding-right: 40px; }
   #minBtn { display: none; position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg2); color: var(--muted); font: 18px/1 system-ui, sans-serif; cursor: pointer; }
   h1 { font-size: 15px; margin: 0 0 2px; }
@@ -334,6 +340,8 @@
   .bmew .ic-badge.ic-glyph svg { width: 11px; height: 11px; } /* on a marker: the smaller badge */
   .sw.icon-sw.use-sw { width: 17px; height: 17px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; }
   .sw.icon-sw.use-sw svg { width: 13px; height: 13px; color: #fff; }
+  .sw.icon-sw.use-sw.ink { box-shadow: inset 0 0 0 1px #ca8a04; }
+  .sw.icon-sw.use-sw.ink svg { color: #334155; } /* studies and projects: dark on their pale yellows */
   .pbadge.below > span { transform: translate(-50%, 11px); } /* land handovers: under the marker, not over it */
   .wbadge .ic-badge { position: absolute; left: 0; top: 0; right: auto; bottom: auto; transform: translate(-50%, -50%);
     min-width: 18px; height: 16px; padding: 0 3px; border-radius: 8px; font-size: 9.5px; line-height: 16px; box-shadow: 0 0 0 1.5px var(--c), 0 1px 3px rgba(0,0,0,.5); }
@@ -388,6 +396,11 @@
   .sw.icon-sw.est { outline: 1.5px dashed var(--muted); outline-offset: 1.5px; }
   .sw.idl-sw.est { outline: 1.5px dashed var(--muted); outline-offset: 1.5px; }
   .pop .desc { margin: 4px 0 6px; font-size: 12.5px; max-width: 320px; }
+  .pop .pdf-acts { margin-top: 4px; }
+  .pop .pdf-view { margin: 4px 0 8px; background: var(--bg2); }
+  .pop .pdf-view iframe { display: block; width: 100%; box-sizing: border-box; height: min(420px, 55vh); border: 1px solid var(--muted); border-radius: 4px; }
+  .pop .pdf-view:fullscreen { background: #fff; }
+  .pop .pdf-view:fullscreen iframe { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
   .pop .desc.said { font-style: italic; border-left: 3px solid #64748b; padding-left: 7px; }
   /* address / plot / earlier permits */
   .pop .det { margin: 6px 0 8px; padding: 6px 8px; background: var(--bg2); border-radius: 6px; font-size: 12.5px; display: grid; gap: 3px; }
@@ -480,6 +493,9 @@
     <button id="minBtn" type="button" aria-expanded="true" aria-label="Minimize panel" title="Minimize panel">&#9662;</button>
     <h1>Porto Urban Operations Watcher</h1>
     <div id="meta"></div>
+    <div id="viewSw" role="group" aria-label="View" hidden title="Opened from disk: show the page as here (the studies' PDFs, the new developments) or as the published site shows it">
+      <button type="button" data-view="local">Local</button><button type="button" data-view="published">Published</button>
+    </div>
   </header>
   <section id="filters">
     <input id="q" type="search" placeholder="Search process no., use, parish, street…" autocomplete="off">
@@ -563,6 +579,12 @@
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch((e) => console.warn("service worker:", e)));
   }
+  // Opened from disk (this private repository): the header's Local / Published switch (#viewSw) shows the page
+  // as here or as the published site shows it, which has neither the studies' PDFs (only their link) nor the new
+  // developments (site/developments*.js: scripts/publish.js copies none of them). Kept in localStorage.
+  window.PMOU_LOCAL = !location.protocol.startsWith("http");
+  window.PMOU_AS_PUBLISHED = window.PMOU_LOCAL && localStorage.getItem("pmou-view") === "published";
+  if (window.PMOU_AS_PUBLISHED) { delete window.PMOU_DEVELOPMENTS; delete window.PMOU_DEVELOPMENTS_FULL; }
 </script>
 <script type="module">
 let D = null;
@@ -609,6 +631,8 @@ const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followu
   "morada", "rua", "lugar", "codigo_postal", // every layer: in the popup's Address box (addressBox)
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
+  "pdf", "pdf_paginas", "pdf_mb", // studies and projects: the document's link in the popup (studyPdf)
+  "sem_area", "estudo_ligado", "texto_ocr", "nota_local", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
   "url_edital", "url_boletim", "titulo", "local", "pmou", "prazo_aprox", "assunto", "excerto", "publico", "fonte", // Boletim Municipal: said at the top of the popup
   "url_ato", "sumario", "tema", // Diário da República: likewise
@@ -819,6 +843,15 @@ const PAR_KIND_PATHS = {
   "Subdivision": OPER_PATHS["Operação de Loteamento"], "Use": OPER_PATHS["Utilização (Alteração)"], "Demolition": OPER_PATHS["Obras de Demolição"],
   "Urbanisation works": OPER_PATHS["Obras de Urbanização"],
   "Plot split": '<path d="M3 3h18v18H3zM12 3v18"/>', "Signs and murals": '<path d="M3 4h18v10H3zM12 14v7"/>', "Other": '<path d="M5 12h.01M12 12h.01M19 12h.01"/>',
+};
+// Studies and projects: the work subtype's pictogram (map badge and Work subtype filter).
+const STUDY_PATHS = {
+  "PROJ": '<path d="M12 3v3M12 6L6 21M12 6l6 15M8.2 15.5h7.6"/><circle cx="12" cy="6" r="1.2"/>', // a pair of compasses: a project drawn
+  "EST_URB": '<path d="M2 21h20M4 21V10h5v11M9 21V4h7v17M16 21v-8h4v8M12 8h.01M12 12h.01M12 16h.01"/>', // buildings: an urban study
+  "EST_ALIN": '<path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>', // a ruler: an alignment study
+  "EST_TRAC": OPER_PATHS["Operação de Loteamento e Obras Urbanização"], // a road: a road layout study
+  "UOPG": '<path d="M4 6l7-3 9 4-2 12-8 2-6-6z" stroke-dasharray="3 2.5"/>', // a dashed boundary: a planning unit
+  "UNID_EXEC": '<path d="M3 3h18v18H3zM3 10h18M10 10v11M15 3v7"/>', // plots in an area: an execution unit
 };
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
@@ -1114,6 +1147,15 @@ const INFO_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="t
   + '<circle cx="12" cy="5" r="2.6" fill="#fff"/><path d="M9 10h4.5v8.5H16V21H8v-2.5h2.5v-6H9z" fill="#fff"/></svg>';
 const pipIcon = (p) => L.divIcon({ className: "bmew pip", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(PIP)}">${INFO_SVG}${pipBadge(p)}${operBadge(p.desc_oper_urb)}${useBadge(PIP, p.desc_tipo_uso)}</span>` });
+// Studies and projects with no area on the city's map (lib/estudos.js): a plan sheet (a folded corner, a street
+// between two blocks) on the study's or project's yellow, placed by what its PDF names (dashed: only the street or place).
+// The sheet is outlined: the studies' yellow is too pale for a white sheet alone.
+const PLAN_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">'
+  + '<path d="M5 2h10l4 4v16H5z" fill="#fff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/><path d="M15 2v4h4" fill="#cbd5e1" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>'
+  + '<path d="M8 9h3v4H8zM13 14h3v5h-3z" fill="#334155"/><path d="M7.5 15.5l9-6.5" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const planIcon = (p) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" || p.local === "mao" ? " est" : ""}`,
+  iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
+  html: `<span style="background:${p.tipo_de_trabalho === "Projeto" ? PROJECT_COLOR : STUDY_COLOR}">${PLAN_SVG}</span>` });
 // The sidebar's swatch for a layer or a value drawn as markers: the marker's glyph on its disc.
 const iconSw = (color, glyph, extra = "") => `<span class="sw icon-sw${extra}" style="background:${color}">${glyph}</span>`;
 const layerGlyph = (n) => n === PIP ? INFO_SVG : n === DOMUS ? BLOCK_SVG : n === STCP ? BUS_SVG : n === METRO ? "M" : n === BME ? NOTICE_SVG
@@ -1186,7 +1228,7 @@ const FIELD_EN = {
   atimpl: "footprint area (m²)", att: "total land area (m²)", fogos: "dwellings", n_lotes: "plots",
   vtc: "total built volume (m³)", created_date: "created", created_user: "created by",
   data_de_aprovacao: "approval date", data_inicio_do_trabalho: "work start", desig_do_tecnico: "technician",
-  designacao_do_trabalho: "work", especif_tipo_de_trabalho: "work subtype", estado: "status",
+  designacao_do_trabalho: "work", especif_tipo_de_trabalho: "work subtype", estado: "status", data_do_documento: "document dated",
   outras_designacoes: "also known as", categoria: "category", situacao: "legal status", diploma: "act", data_classificacao: "act dated",
   zep: "protection zone act", integrado_em: "part of", inventario: "inventory no.",
   last_edited_date: "last edited", last_edited_user: "edited by", n_de_processo: "process no.",
@@ -2275,6 +2317,25 @@ const juntaWhere = (p, html) => p?.local === "corrigido" ? html.replace(/<div cl
   : !p?.sede_junta ? html : html.replace(/<div class="lt meta where">[\s\S]*?<\/span><\/div>/g, "")
   + whereLine(`<span class="badge" style="background:#64748b">Parish</span> The parish is the only place it names: placed at the <b>${esc(p.sede_junta)}</b> (${esc(p.morada_junta || "")}), with a double dotted ring.`);
 const srcLine = (html) => `<div class="lt meta src">${ICON_SRC}<span>${html}</span></div>`;
+// Studies and projects: the study's document (PDF) on the city's server (scripts/estudos-pdf.js).
+// Opened from disk (the private repository), the copy in cache/estudos-pdf/ is shown in the popup (with
+// Hide and Full screen buttons); the popup's HTML is made only when it opens and the frame is lazy, so a PDF
+// loads only once its popup is open and the frame in view. The published site has only the link.
+const PDF_LOCAL = window.PMOU_LOCAL && !window.PMOU_AS_PUBLISHED;
+// Where a study with no area is placed (lib/estudos.js).
+const STUDY_WHERE = { processo: (p) => `at the study with the same process number${p.estudo_ligado ? ` (document n.º ${esc(p.estudo_ligado)})` : ""}, or the PMOU item it names`,
+  porta: (p) => `at the door its PDF names on <b>${esc(p.rua || "")}</b>`, rua: (p) => (p.rua || "").includes(" / ")
+    ? `where <b>${p.rua.split(" / ").map(esc).join("</b> and <b>")}</b> meet, the streets its PDF names`
+    : `on <b>${esc(p.rua || "")}</b>, the street its PDF names most`,
+  lugar: (p) => `at <b>${esc(p.lugar || "")}</b>, the place its PDF names`,
+  mao: (p) => `by hand, from what its drawing shows${p.nota_local ? `: ${esc(p.nota_local)}` : ""}` };
+const studyWhere = (layerName, p) => layerName !== "Estud_proj" || !p?.sem_area ? ""
+  : !STUDY_WHERE[p.local] ? whereLine(`<span class="badge" style="background:#64748b">Not on the map</span> Not on the city's map, and its PDF names no street or place that could be found${p.texto_ocr ? " (its text read from the scanned sheet)" : ""}: open the PDF to see where it is. Its number on the city's server is ${esc(p.id)}.`)
+  : whereLine(`<span class="badge" style="background:#64748b">No area</span> Not on the city's map: placed ${STUDY_WHERE[p.local](p)}${p.texto_ocr && p.local !== "mao" ? " (its text read from the scanned sheet)" : ""}. Its number on the city's server is ${esc(p.id)}.`);
+const studyPdf = (layerName, p) => (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "") ? studyWhere(layerName, p) : "") + (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "")
+  ? `<div class="lt"><b>Document:</b> <a href="${esc(p.pdf)}" target="_blank" rel="noopener">the ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} (PDF${p.pdf_paginas ? `, ${p.pdf_paginas} page${p.pdf_paginas > 1 ? "s" : ""}` : ""}${p.pdf_mb ? `, ${p.pdf_mb} MB` : ""})</a>${PDF_LOCAL && Number.isInteger(p.id)
+    ? `<div class="acts pdf-acts"><button type="button" class="chip pdf-show" title="Hide or show the PDF (the copy on this computer)">Hide</button><button type="button" class="chip pdf-full" title="Show the PDF full screen (Esc to leave)">Full screen</button></div>
+      <div class="pdf-view"><iframe src="../cache/estudos-pdf/${p.id}.pdf#view=FitH" loading="lazy" allowfullscreen title="The ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"}'s PDF"></iframe></div>` : ""}</div>` : "");
 // The source of the layers whose popup says none of its own.
 const LAYER_SOURCE = (n) => PMOU_LAYERS.includes(n) || n === "Estud_proj" ? `On the city's map of urban operations (PMOU): <a href="${esc(D.source)}" target="_blank" rel="noopener">websig.cm-porto.pt</a>`
   : isRestriction(n) ? 'On the city\'s traffic platform: <a href="https://transito.cm-porto.pt/" target="_blank" rel="noopener">transito.cm-porto.pt</a>'
@@ -2544,7 +2605,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
-    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${borderLine(layerName, id)}${hz}${extra}${LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine("Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -2890,6 +2951,15 @@ document.addEventListener("click", async (ev) => {
   b.classList.toggle("done", ok);
   setTimeout(() => { label.textContent = "Copy"; b.classList.remove("done"); }, 1800);
 });
+// A study's PDF (local copy, studyPdf): Hide / Show toggles it; Full screen shows it on the whole screen.
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest(".pop .pdf-show, .pop .pdf-full");
+  if (!b) return;
+  const acts = b.closest(".pdf-acts"), box = acts.nextElementSibling, show = acts.querySelector(".pdf-show");
+  if (b === show) box.hidden = !box.hidden;
+  else { box.hidden = false; box.requestFullscreen?.().catch(() => {}); }
+  show.textContent = box.hidden ? "Show" : "Hide";
+});
 // Enter on a timeline row is a click.
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches?.(".pop .tl li[data-layer]")) ev.target.click(); });
 // Clicking an overlapping item, or a row of the address's timeline, jumps to it (construction items: zoom to them).
@@ -3032,6 +3102,8 @@ const layerMarker = (layer, f, ll) => layer.name === GOPORTO
     ? L.marker(ll, { pane: "bmew", icon: publicoIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === TRADICAO
     ? L.marker(ll, { pane: "bmew", icon: tradIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
+    : layer.name === "Estud_proj" && f.properties?.sem_area
+    ? L.marker(ll, { pane: "bmew", icon: planIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : L.circleMarker(ll, { radius: 5 });
 // Builds the entries of some of a layer's items: at start, and for the older items once they arrive.
 function addEntries(layer, feats) {
@@ -3197,7 +3269,8 @@ const FACETS = [
     tip: "The time given for the works, counted from the permit's issue. Extensions are not on the city's map", note: () => '<div class="due-note" hidden></div>',
     icon: (v) => DUE_CODE[v] ? `<span class="wait-b due-b">${dueB(v, v)}</span>` : "" },
   { field: "especif_tipo_de_trabalho", title: "Work subtype", layers: ["Estud_proj"],
-    icon: (v) => { const b = badge("Estud_proj", v); return b ? `<span class="sw icon-sw" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${b}</span>` : ""; } },
+    icon: (v) => { if (STUDY_PATHS[v]) return `<span class="sw icon-sw use-sw ink" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${badgeSvg(STUDY_PATHS[v])}</span>`;
+      const b = badge("Estud_proj", v); return b ? `<span class="sw icon-sw" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${b}</span>` : ""; } },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
@@ -3505,6 +3578,15 @@ function metroProjectHtml() {
 // status, contracting body, search; with a parish picked they hide, having none) and
 // are redrawn by applyFilters() through updateOffMap().
 const OFF_MAP = {
+  // Studies and projects with no area whose PDF names no street or place found (lib/estudos.js): by number.
+  Estud_proj: {
+    sort: (a, b) => (a.properties.id ?? 0) - (b.properties.id ?? 0),
+    tip: "These PDFs name no street or place that could be found (drawings with no text, unreadable scans, general titles)",
+    li: (f) => {
+      const p = f.properties, name = esc(p.designacao_do_trabalho || `#${f.id}`);
+      return `<li title="${esc([`n.º ${p.id}`, p.data_do_documento, p.n_de_processo].filter(Boolean).join(" · "))}"><i style="background:${p.tipo_de_trabalho === "Projeto" ? PROJECT_COLOR : STUDY_COLOR}"></i>${name}</li>`;
+    },
+  },
   [GOPORTO]: {
     sort: (a, b) => String(a.properties.nome).localeCompare(String(b.properties.nome), "pt"),
     tip: "goporto.pt gives no position for these works",
@@ -3650,7 +3732,7 @@ $("#layers").innerHTML = SECTIONS.map((sec) => {
   return `<div class="sect-group">${sectHead(sec.title, sec.url, newest(layers.map((l) => l.fetched)), sec.key, sec.note)}` +
     `${layers.filter((l) => l.name !== GOPORTO && l.name !== BASE && l.name !== BME && l.name !== DR && l.name !== STCP && l.name !== METRO && l.name !== PARECERES && !mf.some((m) => m.layer === l.name)).map((l) => layerHtml(l) + rowFilters(l).map(facetHtml).join("")).join("")}${mf.map(mainFacetHtml).join("")}${pk ? (layers.some((l) => l.name !== PARECERES) ? `<div class="row-sep"></div>` : "") + parDecisionHtml() : ""}${gp ? goportoStatusHtml() : ""}${bw ? baseBodyHtml() : ""}${bm ? bmeStageHtml() : ""}${dk ? drKindHtml() : ""}${sk ? stcpReasonHtml() : ""}${layers.some((l) => upcomingKey(l.name) === "transito") ? upcomingHtml("transito") : ""}${sk ? upcomingHtml("stcp") : ""}${mk ? metroProjectHtml() + upcomingHtml("metro") : ""}${layers.some((l) => l.name === LEILOES) ? upcomingHtml("leiloes", "Open or upcoming", "Auctions still taking bids or not yet held: all shown with this ticked, whatever Recent Only says; unticked, they follow Recent Only") : ""}` +
     `${facets.filter((fc) => !(gp && GP_MAIN_FACETS.includes(fc)) && !(bw && fc === BASE_BODY_FACET) && !(bm && (fc === BME_STAGE_FACET || fc === BME_TYPE_FACET)) && !(dk && fc === DR_KIND_FACET) && !(sk && fc === STCP_REASON_FACET) && !(mk && fc === METRO_PROJECT_FACET) && !(pk && fc === PAR_DECISION_FACET) && !mf.some((m) => m.fc === fc) && !layers.some((l) => rowFilters(l).includes(fc))).map(facetHtml).join("")}${gp ? offMapSlot(GOPORTO) : ""}` +
-    `${bw ? offMapSlot(BASE) : ""}${bm ? offMapSlot(BME) : ""}${dk ? offMapSlot(DR) : ""}${sk ? offMapSlot(STCP) : ""}${mk ? offMapSlot(METRO) : ""}${pk ? offMapSlot(PARECERES) : ""}</div>`;
+    `${bw ? offMapSlot(BASE) : ""}${bm ? offMapSlot(BME) : ""}${dk ? offMapSlot(DR) : ""}${sk ? offMapSlot(STCP) : ""}${mk ? offMapSlot(METRO) : ""}${pk ? offMapSlot(PARECERES) : ""}${layers.some((l) => l.name === "Estud_proj") ? offMapSlot("Estud_proj") : ""}</div>`;
 }).join("") + (LINE_OVERLAYS.some((o) => o.kinds.some((k) => constructionLayers[k.kind])) ? '<div class="sect-group">' +
   sectHead(LINES_TITLE, "https://dadosabertos.cm-porto.pt/", newest(LINE_OVERLAYS.map((o) => o.data.fetched)), LINES_SECT) +
   LINE_OVERLAYS.map((o) => o.kinds.filter((k) => constructionLayers[k.kind]).map((k) => `
@@ -4178,7 +4260,8 @@ function updateWorkLabels() {
 /** The badges an outline (or a land handover) shows from zoom PBADGE_ZOOM: also in the popup's "Badges". */
 function workBadges(pl, p) {
   if (pl === CEDENCIAS) { const fp = CED_PURPOSE_PATHS[cedPurpose(p.finalidade)]; return p.pedido_tipo && fp ? `<b class="ic-badge ic-glyph"${bt("For", cedPurpose(p.finalidade))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(fp)}</b>` : ""; }
-  if (pl === "Estud_proj") return badge(pl, p.especif_tipo_de_trabalho); // studies and projects: the work subtype
+  if (pl === "Estud_proj") { const v = p.especif_tipo_de_trabalho; // studies and projects: the work subtype's pictogram
+    return STUDY_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt(BADGE_LABEL.especif_tipo_de_trabalho, v)} style="--c:${icBadgeColor(pl, v)}">${badgeSvg(STUDY_PATHS[v])}</b>` : badge(pl, v); }
   if (pl !== "obras_emcurso" && pl !== "oper_curso") return "";
   const fl = p.pisos_acima_csol; // floors: building permits only
   return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso) + (pl === PERMITS ? dueBadge(p) : waitBadge(waitStage(p)));
@@ -4195,6 +4278,7 @@ function glyphMeaning(layerName, p, title) {
   if (layerName === BME && isMention(p)) return "Speech bubble: named in a meeting's minutes";
   if (layerName === GOPORTO) return `Shovel: ${title}; its colour, the status (${tr(p.estado || "")})`;
   if (layerName === BASE) return `Signed contract: ${title}; its colour, the status (${tr(p.situacao || "")})`;
+  if (layerName === "Estud_proj" && p.sem_area) return `Plan sheet: a ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} with no area on the city's map, placed by its PDF${p.local === "rua" || p.local === "lugar" ? " (dashed ring: only the street or place it names)" : p.local === "mao" ? " (dashed ring: placed by hand from its drawing, roughly)" : ""}`;
   return `Pictogram: ${title}`;
 }
 function markerSym(layerName, id, p) {
@@ -4553,6 +4637,19 @@ minBtn.addEventListener("click", () => setSideMin(!document.body.classList.conta
 const total = D.layers.reduce((n, l) => n + l.count, 0);
 const fetchedAt = D.layers.map((l) => l.fetched).filter(Boolean).sort().pop();
 $("#meta").innerHTML = `${total.toLocaleString()} items · data fetched ${esc(fetchedAt ? fmtDate(localDay(fetchedAt)) : "?")} · <a href="privacy.html" id="aboutLink">About &amp; privacy</a>`;
+// Local / Published (opened from disk only): the choice is kept and the page loaded again in that view.
+if (window.PMOU_LOCAL) {
+  const sw = $("#viewSw");
+  sw.hidden = false;
+  for (const b of sw.querySelectorAll("button")) {
+    b.setAttribute("aria-pressed", String((b.dataset.view === "published") === !!window.PMOU_AS_PUBLISHED));
+    b.addEventListener("click", () => {
+      if (b.getAttribute("aria-pressed") === "true") return;
+      try { localStorage.setItem("pmou-view", b.dataset.view); } catch {}
+      location.reload();
+    });
+  }
+}
 // The notice's "Back to the map" returns to the map as it is now (filters, open item): its address, kept for this tab.
 $("#aboutLink")?.addEventListener("click", () => { try { sessionStorage.setItem("mapSearch", location.search + location.hash); } catch {} });
 
