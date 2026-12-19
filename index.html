@@ -874,7 +874,7 @@ function studyYear(p) {
 const OUTLINE_ORDER = ["Area on the city's map", "Area traced from its PDF (dashed)", "No area, a marker"];
 const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ? 1 : 2];
 // What a study's PDF draws (the Drawing filter; data/estudos-limite.json).
-const DRAWING_ORDER = ["Shows the proposed changes", "Only an outline, no changes"];
+const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
