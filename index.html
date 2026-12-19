@@ -1587,11 +1587,26 @@ const DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 // ones): their items are mostly undated. Toggling "Recent Only" afterwards leaves them as they are.
 const OFF_WHEN_RECENT = ["domus"];
 // ---------- URL ----------
-// ?parish=<key>&recent=<days|off>&solo=<section>&only=<row>&item=<layer>-<id>: the address bar follows the
+// ?parish=<key>&recent=<days|off>&solo=<section>&only=<row>&item=<layer>-<id>, and on/off (below): the address bar follows the
 // filters and the open popup, so any view can be shared. Opened from disk, links
 // point to the public copy of the page.
 const PUBLIC_URL = "https://eldsewhere.github.io/porto-urban-operations/";
 const URL_IN = new URLSearchParams(location.search);
+// ?on=<group>.<value>,…&off=…: the checkboxes changed from how they start, "<group>.*" for all of a group's.
+// Groups: a filter's field, "layer" (a layer's row), "lines" (map lines), "stage" (OpenStreetMap's), "homes", "view".
+// Values as slugs, with + and < spelt out ("3m+" is not "3m").
+const boxSlug = (v) => String(v).replace(/\+/g, " plus ").replace(/</g, " under ").replace(/>/g, " over ")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_]+/g, "-").replace(/^-|-$/g, "") || "-";
+const BOX_IN = Object.fromEntries(["on", "off"].map((k) => [k, new Set((URL_IN.get(k) || "").split(",").filter(Boolean))]));
+const BOX_GROUPS = new Set([...BOX_IN.on, ...BOX_IN.off].map((t) => t.slice(0, t.indexOf(".")))); // the groups the URL names
+// Whether a checkbox starts ticked: as the URL says, else `start`.
+function boxIn(group, value, start) {
+  for (const t of [`${group}.${boxSlug(value)}`, `${group}.*`]) {
+    if (BOX_IN.on.has(t)) return true;
+    if (BOX_IN.off.has(t)) return false;
+  }
+  return start;
+}
 {
   const r = URL_IN.get("recent");
   if (r === "off") state.recentOnly = false;
@@ -1608,6 +1623,7 @@ if (state.recentOnly) for (const n of OFF_WHEN_RECENT) state.on.delete(n);
 // licences (about 10,000).
 const OFF_AT_START = [ALOJ];
 for (const n of OFF_AT_START) if (!(URL_IN.get("item") || "").startsWith(`${n}-`)) state.on.delete(n);
+for (const l of D.layers) boxIn("layer", l.name, state.on.has(l.name)) ? state.on.add(l.name) : state.on.delete(l.name);
 // The classified buildings start unticked, by their grades (below, with the filters).
 let openItem = null; // "<layer>-<id>" of the open popup
 const itemKey = (layer, id) => `${layer}-${id}`;
@@ -1620,17 +1636,60 @@ function urlParams(item = openItem) {
   if (noUp.length) q.set("noupcoming", noUp.join(","));
   const up = Object.keys(state.upcoming).filter((k) => state.upcoming[k] && !UPCOMING_AT_START[k]);
   if (up.length) q.set("upcoming", up.join(","));
+  const { on, off } = changedBoxes(item);
+  if (on.length) q.set("on", on.join(","));
+  if (off.length) q.set("off", off.join(","));
   if (state.solo) q.set("solo", state.solo);
   const row = onlyRow();
   if (row) q.set("only", row);
   if (item) q.set("item", item);
-  return q;
+  return q.toString().replace(/%2C/g, ","); // commas are fine in an address
 }
+// The checkboxes that are not as a page opened on this address would start them, as ?on= and ?off= list them.
+function changedBoxes(item) {
+  const on = [], off = [];
+  const ownItem = !!item && item === URL_IN.get("item"); // the item this page opened on: its layer's boxes started ticked
+  const row = document.querySelector('#layers .row-only[aria-pressed="true"]'); // a row shown alone: "only" says it for its section
+  const skip = new Set(row ? mainRows(row.closest(".sect-group")).map((i) => boxToken(i)) : []);
+  // One group's boxes, [value, ticked, ticked at start]: what changed, or all of them but a few, whichever is shorter.
+  const add = (group, boxes) => {
+    const b = boxes.map(([v, now, start]) => [`${group}.${boxSlug(v)}`, now, start]).filter(([t]) => !skip.has(t));
+    const changed = b.filter(([, now, start]) => now !== start);
+    if (!changed.length) return false;
+    const ticked = b.filter(([, now]) => now), unticked = b.filter(([, now]) => !now);
+    if (1 + ticked.length < changed.length) { off.push(`${group}.*`); on.push(...ticked.map(([t]) => t)); }
+    else if (1 + unticked.length < changed.length) { on.push(`${group}.*`); off.push(...unticked.map(([t]) => t)); }
+    else for (const [t, now] of changed) (now ? on : off).push(t);
+    return true;
+  };
+  add("layer", D.layers.map(({ name: n }) => [n, state.on.has(n),
+    !(state.recentOnly && OFF_WHEN_RECENT.includes(n)) && !(OFF_AT_START.includes(n) && !(ownItem && openedOn([n])))]));
+  for (const field of new Set(FACETS.map((fc) => fc.field))) {
+    const fcs = FACETS.filter((fc) => fc.field === field);
+    const boxes = (opened) => {
+      const m = new Map();
+      for (const fc of fcs) for (const v of fc.values) m.set(v, (m.get(v) ?? true) && !startsOff(fc, v, opened && openedOn(fc.layers)));
+      return [...m].map(([v, start]) => [v, !state.off[field].has(v), start]);
+    };
+    const opened = ownItem && fcs.some((fc) => openedOn(fc.layers));
+    if (opened && boxes(true).every(([, now, start]) => now === start)) continue; // as the item's own link starts them
+    if (!add(field, boxes(false)) && opened) add(field, boxes(true));
+  }
+  add("lines", Object.entries(constructionLayers).map(([k, c]) => [k, map.hasLayer(c.layer), isOsm(c) && !state.recentOnly]));
+  add("stage", CONS_STAGES.map(([v]) => [v, !consStageOff.has(v), v !== "planned"]));
+  add("homes", DEVS.flatMap((dv) => IDL_ALL.map((k) => [`${dv.key}-${k}`, !dv.off.has(k), !dv.startOff])));
+  add("view", [["days", state.badges, false], ["hide-badges", state.hideBadges, false]]);
+  return { on, off };
+}
+// A main row's checkbox as ?on= and ?off= name it.
+const boxToken = (i) => i.classList.contains("cons") ? `lines.${boxSlug(i.value)}`
+  : i.classList.contains("idl") ? `homes.${boxSlug(`${i.dataset.dev}-${i.value}`)}`
+  : i.classList.contains("gp-status") ? `${i.dataset.field}.${boxSlug(i.value)}` : `layer.${boxSlug(i.value)}`;
 const baseUrl = () => (location.protocol.startsWith("http") ? location.origin + location.pathname : PUBLIC_URL);
 const shareUrl = (item) => `${baseUrl()}?${urlParams(item)}`;
 let urlReady = false; // don't rewrite the address before the URL's own item has been opened
 function syncUrl() {
-  if (!urlReady) return;
+  if (!urlReady || !laterReady) return; // nor before the older items are in: the URL may name their values
   try { history.replaceState(null, "", `?${urlParams()}`); } catch { /* some browsers refuse on file:// */ }
 }
 const dayOptions = () => DAY_CHOICES.map((d) => `<option ${d === state.days ? "selected" : ""}>${d}</option>`).join("");
@@ -1787,7 +1846,7 @@ const RECENT_NOTE_OSM = "Not affected by the Recent Only filter: OpenStreetMap g
 // Stage sub-filter: under construction, or planned (OpenStreetMap's highway/railway=proposed,
 // drawn dotted in the kind's colour). Planned is off until ticked.
 const CONS_STAGES = [["construction", "Under construction"], ["planned", "Planned"]];
-const consStageOff = new Set(["planned"]);
+const consStageOff = new Set(CONS_STAGES.map(([v]) => v).filter((v) => !boxIn("stage", v, v !== "planned")));
 const stageOf = (f) => f.properties.stage || "construction";
 const PLANNED_EN = { road: "road", metro: "metro line", rail: "railway" };
 const plannedWhat = (p) => `Planned ${PLANNED_EN[p.kind] || "line"}`;
@@ -1848,7 +1907,7 @@ if (window.PMOU_CONSTRUCTION) {
       onEachFeature: (f, l) => l.bindTooltip(tipFor(f.properties, label) + `<br><i>${RECENT_NOTE_OSM}</i>`, { sticky: true }),
     }).addTo(g);
     // Off at start when "Recent Only" is on (OpenStreetMap has no dates to filter by).
-    if (!state.recentOnly) g.addTo(map);
+    if (boxIn("lines", kind, !state.recentOnly)) g.addTo(map);
     for (const f of feats) {
       CONS_ITEMS.push({ f, kind, label, get color() { return color(); } });
       // Text the search box matches: what the hover label says, plus the raw tags.
@@ -1925,6 +1984,7 @@ for (const o of LINE_OVERLAYS) {
     }
     const parts = g.getLayers().map((gj) => ({ gj, all: gj.getLayers() }));
     constructionLayers[k.kind] = { label: k.label, color: k.color, dash: k.dash, layer: g, parts, sect: o.sect, counted: () => true, count: feats.length };
+    if (boxIn("lines", k.kind, false)) g.addTo(map);
   }
 }
 const isOsm = (c) => (c.sect ?? OSM_SECT) === OSM_SECT;
@@ -1948,7 +2008,7 @@ const DEVS = [
   { key: "full", data: window.PMOU_DEVELOPMENTS_FULL, title: "Idealista: new developments",
     url: window.PMOU_DEVELOPMENTS_FULL?.source || null, color: "#fdba74", startOff: true },
 ].filter((d) => d.data?.features?.length)
-  .map((d) => ({ ...d, items: [], layer: L.layerGroup(), off: new Set(d.startOff ? IDL_ALL : []), fkey: null }));
+  .map((d) => ({ ...d, items: [], layer: L.layerGroup(), off: new Set(IDL_ALL.filter((k) => !boxIn("homes", `${d.key}-${k}`, !d.startOff))), fkey: null }));
 const devOf = (key) => DEVS.find((d) => d.key === key);
 const HOUSE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'
   + '<path d="M3 11.2L12 3.5l9 7.7" fill="none" stroke="#14532d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
@@ -3454,7 +3514,7 @@ const facetValues = (fc) => {
 // - the studies whose PDF only outlines the area (the Drawing filter).
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
-const startsOff = (fc, v) => !openedOn(fc.layers) && ((fc === PAR_DECISION_FACET)
+const startsOff = (fc, v, opened = openedOn(fc.layers)) => !opened && ((fc === PAR_DECISION_FACET)
   || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS) && m.fc === fc)
   || (fc.field === "desenho_estudo" && v === DRAWING_ORDER[1])
   || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
@@ -3464,7 +3524,9 @@ function setFacetValues() {
     const had = new Set(fc.values || []);
     state.off[fc.field] ??= new Set();
     fc.values = facetValues(fc);
-    for (const v of fc.values) if (!had.has(v) && startsOff(fc, v)) state.off[fc.field].add(v);
+    // A filter the URL names starts from the plain rules, with the URL's changes; any other also ticks the opened item's boxes.
+    const opened = !BOX_GROUPS.has(fc.field) && openedOn(fc.layers);
+    for (const v of fc.values) if (!had.has(v) && !boxIn(fc.field, v, !startsOff(fc, v, opened))) state.off[fc.field].add(v);
   }
 }
 setFacetValues();
@@ -3999,7 +4061,7 @@ $("#layers").addEventListener("change", (ev) => {
   }
   if (ev.target.classList.contains("cons-stage")) {
     ev.target.checked ? consStageOff.delete(ev.target.value) : consStageOff.add(ev.target.value);
-    filterConstruction();
+    filterConstruction(); syncUrl();
     return;
   }
   if (ev.target.classList.contains("cons")) {
@@ -4487,16 +4549,22 @@ $("#layers").addEventListener("click", (ev) => {
   ev.preventDefault();
   $("#recentOnly").click(); // as unticking Recent Only
 });
-$("#badges").addEventListener("change", (ev) => { state.badges = ev.target.checked; updateBadges(); });
+state.badges = $("#badges").checked = boxIn("view", "days", false);
+$("#badges").addEventListener("change", (ev) => { state.badges = ev.target.checked; updateBadges(); syncUrl(); });
 // "Hide Badges" (class no-badges, and updateWorkLabels): remembered in this browser, as the theme is.
 function setHideBadges(on) {
   state.hideBadges = $("#hideBadges").checked = on;
   map.getContainer().classList.toggle("no-badges", on);
 }
-try { setHideBadges(localStorage.getItem("hideBadges") === "1"); } catch { /* no storage: shown */ }
+{
+  let hide = false;
+  try { hide = localStorage.getItem("hideBadges") === "1"; } catch { /* no storage: shown */ }
+  setHideBadges(boxIn("view", "hide-badges", hide));
+}
 $("#hideBadges").addEventListener("change", (ev) => {
   setHideBadges(ev.target.checked);
   try { localStorage.setItem("hideBadges", state.hideBadges ? "1" : "0"); } catch { /* not remembered */ }
+  syncUrl();
   updateWorkLabels();
 });
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; render(); }));
@@ -4787,7 +4855,7 @@ else {
   window.pmouLaterProgress = (got, total) => say("Loading older items…", total ? Math.min(100, (got / total) * 100).toFixed(1) : 0,
     `${(got / 1e6).toFixed(1)} MB${total ? ` of ${(total / 1e6).toFixed(1)} MB` : ""}`);
   window.PMOU_LATER.then(async (later) => { say("Adding older items…", 100); await frame(); addLater(later); }, (e) => console.error("older items:", e))
-    .finally(async () => { laterReady = true; await frame(); document.getElementById("loading")?.remove(); });
+    .finally(async () => { laterReady = true; syncUrl(); await frame(); document.getElementById("loading")?.remove(); });
 }
 function addLater(later) {
   if (!later) return;
