@@ -2274,6 +2274,19 @@ function timelineHtml(layerName, id) {
     rest.length ? `<details><summary>${rest.length} earlier</summary><ul>${rest.map(li).join("")}</ul></details>` : ""}
     <div class="lt">Matched by street and door number${laterReady ? "" : "; older items are still loading"}. It can include another flat in the building.</div></div>`;
 }
+// The records that share a process number with a city study: on a study, what its sheet names (and the other
+// studies naming the same process); on a permit, the studies that name it (x.links, lib/studylinks.js).
+function procLinks(layerName, x) {
+  if (!x?.links?.length) return "";
+  const found = x.links.map(([n, i]) => byKey.get(`${n}:${i}`)).filter(Boolean);
+  const list = (title, items) => !items.length ? "" : `<details class="overlap" open><summary>${title}: ${items.length}</summary><ul>${items.map((e) => {
+    const p = e.f.properties, off = !matches(e);
+    const sub = [e.layer.name === BME ? p.processo : [tr(p.desc_oper_urb), tr(p.desc_tipo_uso)].filter(Boolean).join(" · "), e.f.d?.[0] && fmtDate(e.f.d[0]), off && "hidden by the filters"].filter(Boolean).join(" · ");
+    return `<li${off ? ' class="off"' : ""} data-layer="${esc(e.layer.name)}" data-id="${esc(e.f.id)}"><span class="sw" style="background:${featColor(e.layer.name, p)}"></span><span><b>${esc(labelOf(p, e.f.id))}</b> · ${esc(e.layer.title)}</span><span class="d"></span>${sub ? `<span class="s">${esc(sub)}</span>` : ""}</li>`;
+  }).join("")}</ul></details>`;
+  const studies = found.filter((e) => e.layer.name === "Estud_proj"), others = found.filter((e) => e.layer.name !== "Estud_proj");
+  return list("Permits and notices its sheet names", others) + list(layerName === "Estud_proj" ? "Other studies naming the same process" : "City studies naming this process", studies);
+}
 const addressLine = (x) => x?.morada ? `<span class="addr">${esc(x.morada)}${x.antecedentes?.length ? ` · ${x.antecedentes.length} earlier permit${x.antecedentes.length === 1 ? "" : "s"}` : ""}</span>` : "";
 
 // Heritage around an item (permits, planning decisions): the classified buildings it is on, tested at
@@ -2342,6 +2355,7 @@ const STUDY_WHERE = { processo: (p) => `at the study with the same process numbe
   lugar: (p) => `at <b>${esc(p.lugar || "")}</b>, the place its PDF names`,
   mao: (p) => `by hand, from what its drawing shows${p.nota_local ? `: ${esc(p.nota_local)}` : ""}` };
 const studyWhere = (layerName, p) => layerName !== "Estud_proj" || !p?.sem_area ? ""
+  : p.local === "area" ? whereLine(`<span class="badge" style="background:#64748b">Traced area</span> Not on the city's map: its area (dashed) is traced from the drawing in its PDF, so it is approximate. Its number on the city's server is ${esc(p.id)}.`)
   : !STUDY_WHERE[p.local] ? whereLine(`<span class="badge" style="background:#64748b">Not on the map</span> Not on the city's map, and its PDF names no street or place that could be found${p.texto_ocr ? " (its text read from the scanned sheet)" : ""}: open the PDF to see where it is. Its number on the city's server is ${esc(p.id)}.`)
   : whereLine(`<span class="badge" style="background:#64748b">No area</span> Not on the city's map: placed ${STUDY_WHERE[p.local](p)}${p.texto_ocr && p.local !== "mao" ? " (its text read from the scanned sheet)" : ""}. Its number on the city's server is ${esc(p.id)}.`);
 const studyPdf = (layerName, p) => (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "") ? studyWhere(layerName, p) : "") + (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "")
@@ -2624,7 +2638,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
+    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
     ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine("Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
@@ -3037,7 +3051,7 @@ function styleFor(layer, f) {
   // Heritage: classified buildings filled, dashed while being classified.
   // (a whole district, such as the Zona histórica, only tinted, so what lies in it stays readable)
   if (layer.name === PATRI) { const big = heritageBig(f); return { color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: big ? 0.06 : 0.35, ...(!big && { className: "her-fill" }), ...(f.properties?.grau === "Em vias de classificação" && { dashArray: "5 4", fillOpacity: big ? 0.04 : 0.2 }) }; }
-  if (layer.name === "Estud_proj") return { color: c === STUDY_COLOR ? "#fde047" : c, weight: hot ? 2.5 : 1.5, opacity: 1, fillColor: c, fillOpacity: hot ? 0.6 : 0.4 };
+  if (layer.name === "Estud_proj") return { color: c === STUDY_COLOR ? "#fde047" : c, weight: hot ? 2.5 : 1.5, opacity: 1, fillColor: c, fillOpacity: hot ? 0.6 : 0.4, ...(f.properties?.local === "area" && { weight: hot ? 3 : 2, dashArray: "7 5" }) }; // dashed: traced from its PDF
   return { color: c, weight: hot ? 2.5 : 1, opacity: hot ? 1 : 0.8, fillColor: c, fillOpacity: hot ? 0.45 : 0.15 };
 }
 
@@ -4303,7 +4317,7 @@ function glyphMeaning(layerName, p, title) {
   if (layerName === BME && isMention(p)) return "Speech bubble: named in a meeting's minutes";
   if (layerName === GOPORTO) return `Shovel: ${title}; its colour, the status (${tr(p.estado || "")})`;
   if (layerName === BASE) return `Signed contract: ${title}; its colour, the status (${tr(p.situacao || "")})`;
-  if (layerName === "Estud_proj" && p.sem_area) return `Plan sheet: a ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} with no area on the city's map, placed by its PDF${p.local === "rua" || p.local === "lugar" ? " (dashed ring: only the street or place it names)" : p.local === "mao" ? " (dashed ring: placed by hand from its drawing, roughly)" : ""}`;
+  if (layerName === "Estud_proj" && p.sem_area && p.local !== "area") return `Plan sheet: a ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} with no area on the city's map, placed by its PDF${p.local === "rua" || p.local === "lugar" ? " (dashed ring: only the street or place it names)" : p.local === "mao" ? " (dashed ring: placed by hand from its drawing, roughly)" : ""}`;
   return `Pictogram: ${title}`;
 }
 function markerSym(layerName, id, p) {
