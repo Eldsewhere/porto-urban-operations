@@ -634,7 +634,7 @@ const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followu
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
   "pdf", "pdf_paginas", "pdf_mb", // studies and projects: the document's link in the popup (studyPdf)
-  "sem_area", "estudo_ligado", "texto_ocr", "nota_local", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
+  "sem_area", "fonte_plano", "estudo_ligado", "texto_ocr", "nota_local", "so_limite", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
   "url_edital", "url_boletim", "titulo", "local", "pmou", "prazo_aprox", "assunto", "excerto", "publico", "fonte", // Boletim Municipal: said at the top of the popup
   "url_ato", "sumario", "tema", // Diário da República: likewise
@@ -870,6 +870,12 @@ function studyYear(p) {
   if ((m = /\/(\d{4}|\d\d)\/CMP/.exec(p.n_de_processo || ""))) return [m[1].length === 2 ? `20${m[1]}` : m[1], "from its process number"];
   return null;
 }
+// Where a study's area comes from (the Outline filter).
+const OUTLINE_ORDER = ["Area on the city's map", "Area traced from its PDF (dashed)", "No area, a marker"];
+const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ? 1 : 2];
+// What a study's PDF draws (the Drawing filter; data/estudos-limite.json).
+const DRAWING_ORDER = ["Shows the proposed changes", "Only an outline, no changes"];
+const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
 const useSvg = (v) => badgeSvg(USE_PATHS[v]);
@@ -2371,7 +2377,7 @@ const STUDY_WHERE = { processo: (p) => `at the study with the same process numbe
   lugar: (p) => `at <b>${esc(p.lugar || "")}</b>, the place its PDF names`,
   mao: (p) => `by hand, from what its drawing shows${p.nota_local ? `: ${esc(p.nota_local)}` : ""}` };
 const studyWhere = (layerName, p) => layerName !== "Estud_proj" || !p?.sem_area ? ""
-  : p.local === "area" ? whereLine(`<span class="badge" style="background:#64748b">Traced area</span> Not on the city's map: its area (dashed) is traced from the drawing in its PDF, so it is approximate. Its number on the city's server is ${esc(p.id)}.`)
+  : p.local === "area" ? whereLine(`<span class="badge" style="background:#64748b">Traced area</span> Not on the city's map: its area (dashed) is traced from the drawing in its PDF, so it is approximate.${p.fonte_plano ? "" : ` Its number on the city's server is ${esc(p.id)}.`}`)
   : !STUDY_WHERE[p.local] ? whereLine(`<span class="badge" style="background:#64748b">Not on the map</span> Not on the city's map, and its PDF names no street or place that could be found${p.texto_ocr ? " (its text read from the scanned sheet)" : ""}: open the PDF to see where it is. Its number on the city's server is ${esc(p.id)}.`)
   : whereLine(`<span class="badge" style="background:#64748b">No area</span> Not on the city's map: placed ${STUDY_WHERE[p.local](p)}${p.texto_ocr && p.local !== "mao" ? " (its text read from the scanned sheet)" : ""}. Its number on the city's server is ${esc(p.id)}.`);
 const studyPdf = (layerName, p) => (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "") ? studyWhere(layerName, p) : "") + (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "")
@@ -2655,7 +2661,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
-    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine("Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine(p.fonte_plano ? `The project's plan, shared in <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">a SkyscraperCity post</a>; not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -3325,6 +3331,12 @@ const FACETS = [
       const b = badge("Estud_proj", v); return b ? `<span class="sw icon-sw" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${b}</span>` : ""; } },
   { field: "ano_estudo", title: "Year", layers: ["Estud_proj"], value: (p) => studyYear(p)?.[0], has: () => true, // the year on its badge
     tip: "Year of approval, else of the document, else of the process number" },
+  { field: "limite_estudo", title: "Outline", layers: ["Estud_proj"], order: OUTLINE_ORDER, value: studyOutline, has: () => true, // solid: the city's; dashed: the limit traced from a PDF; a marker: none
+    tip: "Where the area comes from: the city's map, or traced from the project's PDF (dashed on the map)",
+    icon: (v) => `<span class="sw" style="box-sizing:border-box;${v === OUTLINE_ORDER[2] ? `border-radius:50%;background:${STUDY_COLOR}` : `background:${STUDY_COLOR}66;border:2px ${v === OUTLINE_ORDER[1] ? "dashed" : "solid"} #eab308`}"></span>` },
+  { field: "desenho_estudo", title: "Drawing", layers: ["Estud_proj"], order: DRAWING_ORDER, value: studyDrawing, has: () => true,
+    tip: "Whether the PDF draws the proposed buildings, streets or gardens, or only marks the area",
+    icon: (v) => DRAWING_ORDER.includes(v) ? `<span class="sw" style="box-sizing:border-box;border:2px solid ${STUDY_COLOR};background:${v === DRAWING_ORDER[0] ? STUDY_COLOR : "transparent"}"></span>` : "" },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
@@ -3438,11 +3450,13 @@ const facetValues = (fc) => {
 // Values that start unticked, unless the page opens on an item of that layer (a shared link):
 // - planning department decisions (about 13,000 items, all months old): every kind of request;
 // - heritage, the classified buildings: every grade; the historic shops (Porto de Tradição): open and closed; the museums: every theme;
-// - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked.
+// - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked;
+// - the studies whose PDF only outlines the area (the Drawing filter).
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
 const startsOff = (fc, v) => !openedOn(fc.layers) && ((fc === PAR_DECISION_FACET)
   || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS) && m.fc === fc)
+  || (fc.field === "desenho_estudo" && v === DRAWING_ORDER[1])
   || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
 // Each filter's values; those new since the last call (the older items) get the start rules.
 function setFacetValues() {
@@ -3770,7 +3784,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho", "ano_estudo"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho", "desenho_estudo", "limite_estudo", "ano_estudo"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
