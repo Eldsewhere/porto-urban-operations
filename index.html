@@ -313,6 +313,8 @@
   .pbadge .ic-badge { position: static; min-width: 18px; height: 16px; padding: 0 3px; border-radius: 8px; font-size: 9.5px; line-height: 16px; box-shadow: 0 0 0 1.5px var(--c), 0 1px 3px rgba(0,0,0,.5); }
   .pbadge .ic-badge.fl { background: var(--c); color: #fff; }
   .pbadge .ic-badge { position: relative; }
+  .ic-badge.yr { background: var(--c); color: #fff; box-shadow: 0 0 0 1px #fff, 0 1px 2px rgba(0,0,0,.35); } /* a study's year: filled, not to be read as an overlap count */
+  .pbadge .ic-badge.yr { border-radius: 4px; box-shadow: 0 0 0 1px #fff, 0 1px 3px rgba(0,0,0,.5); }
   .pbadge .fl-sub { position: absolute; right: -7px; bottom: -8px; min-width: 13px; height: 13px; padding: 0 2px; box-sizing: border-box; border-radius: 7px;
     background: var(--c); color: #fff; font: 700 8.5px/13px system-ui, sans-serif; font-style: normal; text-align: center; box-shadow: 0 0 0 1.2px #fff; }
   /* use type: a pictogram instead of letters */
@@ -857,6 +859,17 @@ const STUDY_PATHS = {
   "UOPG": '<path d="M4 6l7-3 9 4-2 12-8 2-6-6z" stroke-dasharray="3 2.5"/>', // a dashed boundary: a planning unit
   "UNID_EXEC": '<path d="M3 3h18v18H3zM3 10h18M10 10v11M15 3v7"/>', // plots in an area: an execution unit
 };
+// Cycling routes (ciclovias, the Alfândega ecopista, a cycling bridge), told by the title: a bicycle instead of the work subtype's pictogram.
+const BIKE_PATH = '<circle cx="5.5" cy="16.5" r="4"/><circle cx="18.5" cy="16.5" r="4"/><path d="M5.5 16.5L9 8.5h7l2.5 8M9 8.5l3.5 8 3.5-8M5.5 16.5h7M7.5 8.5h3M16 8.5l-.8-3H18"/>';
+const isCycling = (p) => /\bciclovia|cicl[aá]ve(l|is)\b|\becopista|\bcicl[oá]via/i.test(p?.designacao_do_trabalho || "");
+// A study's or project's year, and what it is the year of: its approval, its sheet's date, else its process number.
+function studyYear(p) {
+  let m;
+  if ((m = /(\d{4})$/.exec(p.data_de_aprovacao || ""))) return [m[1], "approved"];
+  if ((m = /^(\d{4})/.exec(p.data_do_documento || p.ano_do_documento || ""))) return [m[1], "the document's date"];
+  if ((m = /\/(\d{4}|\d\d)\/CMP/.exec(p.n_de_processo || ""))) return [m[1].length === 2 ? `20${m[1]}` : m[1], "from its process number"];
+  return null;
+}
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
 const useSvg = (v) => badgeSvg(USE_PATHS[v]);
@@ -1163,9 +1176,10 @@ const pipIcon = (p) => L.divIcon({ className: "bmew pip", iconSize: [24, 24], ic
 const PLAN_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">'
   + '<path d="M5 2h10l4 4v16H5z" fill="#fff" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/><path d="M15 2v4h4" fill="#cbd5e1" stroke="#334155" stroke-width="1.4" stroke-linejoin="round"/>'
   + '<path d="M8 9h3v4H8zM13 14h3v5h-3z" fill="#334155"/><path d="M7.5 15.5l9-6.5" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/></svg>';
+const BIKE_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${BIKE_PATH}</svg>`;
 const planIcon = (p) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" || p.local === "mao" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
-  html: `<span style="background:${p.tipo_de_trabalho === "Projeto" ? PROJECT_COLOR : STUDY_COLOR}">${PLAN_SVG}</span>` });
+  html: `<span style="background:${p.tipo_de_trabalho === "Projeto" ? PROJECT_COLOR : STUDY_COLOR}">${isCycling(p) ? BIKE_SVG : PLAN_SVG}</span>` });
 // The sidebar's swatch for a layer or a value drawn as markers: the marker's glyph on its disc.
 const iconSw = (color, glyph, extra = "") => `<span class="sw icon-sw${extra}" style="background:${color}">${glyph}</span>`;
 const layerGlyph = (n) => n === PIP ? INFO_SVG : n === DOMUS ? BLOCK_SVG : n === STCP ? BUS_SVG : n === METRO ? "M" : n === BME ? NOTICE_SVG
@@ -1239,7 +1253,7 @@ const FIELD_EN = {
   atimpl: "footprint area (m²)", att: "total land area (m²)", fogos: "dwellings", n_lotes: "plots",
   vtc: "total built volume (m³)", created_date: "created", created_user: "created by",
   data_de_aprovacao: "approval date", data_inicio_do_trabalho: "work start", desig_do_tecnico: "technician",
-  designacao_do_trabalho: "work", especif_tipo_de_trabalho: "work subtype", estado: "status", data_do_documento: "document dated",
+  designacao_do_trabalho: "work", especif_tipo_de_trabalho: "work subtype", estado: "status", data_do_documento: "document dated", ano_do_documento: "document year",
   outras_designacoes: "also known as", categoria: "category", situacao: "legal status", diploma: "act", data_classificacao: "act dated",
   zep: "protection zone act", integrado_em: "part of", inventario: "inventory no.",
   last_edited_date: "last edited", last_edited_user: "edited by", n_de_processo: "process no.",
@@ -1567,7 +1581,7 @@ const DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 // ones): their items are mostly undated. Toggling "Recent Only" afterwards leaves them as they are.
 const OFF_WHEN_RECENT = ["domus"];
 // ---------- URL ----------
-// ?parish=<key>&recent=<days|off>&item=<layer>-<id>: the address bar follows the
+// ?parish=<key>&recent=<days|off>&solo=<section>&only=<row>&item=<layer>-<id>: the address bar follows the
 // filters and the open popup, so any view can be shared. Opened from disk, links
 // point to the public copy of the page.
 const PUBLIC_URL = "https://eldsewhere.github.io/porto-urban-operations/";
@@ -1601,6 +1615,8 @@ function urlParams(item = openItem) {
   const up = Object.keys(state.upcoming).filter((k) => state.upcoming[k] && !UPCOMING_AT_START[k]);
   if (up.length) q.set("upcoming", up.join(","));
   if (state.solo) q.set("solo", state.solo);
+  const row = onlyRow();
+  if (row) q.set("only", row);
   if (item) q.set("item", item);
   return q;
 }
@@ -3307,6 +3323,8 @@ const FACETS = [
   { field: "especif_tipo_de_trabalho", title: "Work subtype", layers: ["Estud_proj"],
     icon: (v) => { if (STUDY_PATHS[v]) return `<span class="sw icon-sw use-sw ink" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${badgeSvg(STUDY_PATHS[v])}</span>`;
       const b = badge("Estud_proj", v); return b ? `<span class="sw icon-sw" style="background:${v === "PROJ" ? PROJECT_COLOR : STUDY_COLOR}">${b}</span>` : ""; } },
+  { field: "ano_estudo", title: "Year", layers: ["Estud_proj"], value: (p) => studyYear(p)?.[0], has: () => true, // the year on its badge
+    tip: "Year of approval, else of the document, else of the process number" },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
@@ -3420,12 +3438,12 @@ const facetValues = (fc) => {
 // Values that start unticked, unless the page opens on an item of that layer (a shared link):
 // - planning department decisions (about 13,000 items, all months old): every kind of request;
 // - heritage, the classified buildings: every grade; the historic shops (Porto de Tradição): open and closed; the museums: every theme;
-// - the Year filters: years 3 or more back (the viewer's year).
+// - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked.
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
 const startsOff = (fc, v) => !openedOn(fc.layers) && ((fc === PAR_DECISION_FACET)
   || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS) && m.fc === fc)
-  || (fc.title.startsWith("Year") && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
+  || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
 // Each filter's values; those new since the last call (the older items) get the start rules.
 function setFacetValues() {
   for (const fc of FACETS) {
@@ -3752,7 +3770,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho", "ano_estudo"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
@@ -3896,6 +3914,24 @@ function syncRowOnly() {
     const soloed = g.querySelector(".sect .solo")?.dataset.sect === state.solo;
     for (const i of rows) i.closest("label").querySelector(".row-only")?.setAttribute("aria-pressed", String(soloed && on.length === 1 && on[0] === i && rows.length > 1));
   }
+  syncUrl(); // the map-line and development rows change without applyFilters
+}
+// The row shown alone, for the URL ("only", with its section in "solo"): its value as a slug, or null.
+const rowKey = (i) => sectSlug(i.value);
+function onlyRow() {
+  const b = document.querySelector('#layers .row-only[aria-pressed="true"]');
+  return b ? rowKey(b.closest("label").querySelector(MAIN_ROW)) : null;
+}
+// Shows a section's row alone, without redrawing; false when the page has no such row.
+function setOnlyRow(sect, key) {
+  const g = document.querySelector(`#layers .solo[data-sect="${CSS.escape(sect)}"]`)?.closest(".sect-group");
+  const me = g && mainRows(g).find((i) => rowKey(i) === key);
+  if (!me) return false;
+  for (const i of mainRows(g)) setMain(i, i === me);
+  state.solo = sect;
+  syncSolo();
+  syncSectAll();
+  return true;
 }
 $("#layers").addEventListener("click", (ev) => {
   const b = ev.target.closest(".row-only");
@@ -4292,7 +4328,7 @@ function updateWorkLabels() {
     const p = e.f.properties || {};
     const html = workBadges(pl, p);
     if (!html) continue;
-    L.marker(e.center, { interactive: false, keyboard: false, pane: "badges", icon: L.divIcon({ className: `pbadge${pl === CEDENCIAS ? " below" : ""}`, iconSize: [0, 0], html: `<span>${html}</span>` }) }).addTo(workLabelLayer);
+    L.marker(e.center, { interactive: false, keyboard: false, pane: "badges", icon: L.divIcon({ className: `pbadge${pl === CEDENCIAS || e.f.geometry?.type === "Point" ? " below" : ""}`, iconSize: [0, 0], html: `<span>${html}</span>` }) }).addTo(workLabelLayer);
     if (++n >= PBADGE_MAX) break;
   }
 }
@@ -4300,7 +4336,10 @@ function updateWorkLabels() {
 function workBadges(pl, p) {
   if (pl === CEDENCIAS) { const fp = CED_PURPOSE_PATHS[cedPurpose(p.finalidade)]; return p.pedido_tipo && fp ? `<b class="ic-badge ic-glyph"${bt("For", cedPurpose(p.finalidade))} style="--c:${layerColor(CEDENCIAS)}">${badgeSvg(fp)}</b>` : ""; }
   if (pl === "Estud_proj") { const v = p.especif_tipo_de_trabalho; // studies and projects: the work subtype's pictogram
-    return STUDY_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt(BADGE_LABEL.especif_tipo_de_trabalho, v)} style="--c:${icBadgeColor(pl, v)}">${badgeSvg(STUDY_PATHS[v])}</b>` : badge(pl, v); }
+    const y = studyYear(p), yb = y ? `<b class="ic-badge yr" title="Year: ${y[0]} (${y[1]})" style="--c:#334155">${y[0].slice(2)}</b>` : "";
+    if (p.sem_area && p.local !== "area") return yb; // a marker: its own sheet or bicycle, the year under it
+    if (isCycling(p)) return `<b class="ic-badge ic-glyph" title="Bicycle: a cycling route" style="--c:#15803d">${badgeSvg(BIKE_PATH)}</b>${yb}`;
+    return (STUDY_PATHS[v] ? `<b class="ic-badge ic-glyph"${bt(BADGE_LABEL.especif_tipo_de_trabalho, v)} style="--c:${icBadgeColor(pl, v)}">${badgeSvg(STUDY_PATHS[v])}</b>` : badge(pl, v)) + yb; }
   if (pl !== "obras_emcurso" && pl !== "oper_curso") return "";
   const fl = p.pisos_acima_csol; // floors: building permits only
   return operBadge(p.desc_oper_urb, fl != null && fl !== "" ? `<i class="fl-sub" style="--c:${layerColor(pl)}" title="${esc(fl)} floors above ground">${esc(fl)}</i>` : "") + useBadge(pl, p.desc_tipo_uso) + (pl === PERMITS ? dueBadge(p) : waitBadge(waitStage(p)));
@@ -4317,7 +4356,7 @@ function glyphMeaning(layerName, p, title) {
   if (layerName === BME && isMention(p)) return "Speech bubble: named in a meeting's minutes";
   if (layerName === GOPORTO) return `Shovel: ${title}; its colour, the status (${tr(p.estado || "")})`;
   if (layerName === BASE) return `Signed contract: ${title}; its colour, the status (${tr(p.situacao || "")})`;
-  if (layerName === "Estud_proj" && p.sem_area && p.local !== "area") return `Plan sheet: a ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} with no area on the city's map, placed by its PDF${p.local === "rua" || p.local === "lugar" ? " (dashed ring: only the street or place it names)" : p.local === "mao" ? " (dashed ring: placed by hand from its drawing, roughly)" : ""}`;
+  if (layerName === "Estud_proj" && p.sem_area && p.local !== "area") return `${isCycling(p) ? "Bicycle: a cycling route," : "Plan sheet:"} a ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} with no area on the city's map, placed by its PDF${p.local === "rua" || p.local === "lugar" ? " (dashed ring: only the street or place it names)" : p.local === "mao" ? " (dashed ring: placed by hand from its drawing, roughly)" : ""}`;
   return `Pictogram: ${title}`;
 }
 function markerSym(layerName, id, p) {
@@ -4700,6 +4739,9 @@ if (urlParish && parishOptions.some(([k]) => k === urlParish)) {
   $("#freg").value = urlParish;
   parishBounds = drawMask(urlParish);
 }
+// "Only" on a row, from the URL; set again once the older items are in, as they may bring the row (addLater).
+const urlOnly = URL_IN.get("solo") && URL_IN.get("only") ? [URL_IN.get("solo"), URL_IN.get("only")] : null;
+if (urlOnly) setOnlyRow(...urlOnly);
 applyFilters();
 const extent = L.latLngBounds([]);
 for (const g of Object.values(groups)) if (g.getLayers().length) extent.extend(g.getBounds());
@@ -4735,6 +4777,7 @@ else {
 }
 function addLater(later) {
   if (!later) return;
+  const row = onlyRow(), only = row ? [state.solo, row] : urlOnly; // the older items' new rows start ticked
   const added = [];
   for (const [n, list] of Object.entries(later.features || {})) {
     const layer = LAYERS[n];
@@ -4756,10 +4799,13 @@ function addLater(later) {
   const open = new Set([...document.querySelectorAll("#layers details[open]")].map((d) => d.dataset.field || d.querySelector("summary")?.textContent));
   const scroll = $("#filters").scrollTop;
   drawSidebar();
+  consKey = null; // the new rows hold unfiltered counts: have them counted again
+  for (const dv of DEVS) dv.fkey = null;
   addRowOnly();
   for (const d of document.querySelectorAll("#layers details")) if (open.has(d.dataset.field || d.querySelector("summary")?.textContent)) d.open = true;
   syncSolo();
   syncSectAll();
+  if (only) setOnlyRow(...only);
   $("#filters").scrollTop = scroll;
   applyFilters();
 }
