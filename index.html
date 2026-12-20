@@ -382,6 +382,10 @@
   .bmew span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
   .bmew.closed span { opacity: .55; }
   .shovel.est span, .house.est span, .basew.est span, .bmew.est span { outline: 2px dashed var(--est-ring, #fff); outline-offset: 2px; }
+  /* Last Changes, removed by the last update: the item faded, its red ring not (so the ring is on the marker, not on its disc) */
+  .leaflet-marker-icon.gone { outline: 2px dashed #ff2d2d; outline-offset: 2px; border-radius: 50%; }
+  .leaflet-marker-icon.gone > span { outline: none !important; opacity: .5 !important; }
+  path.gone-shape { opacity: .5; }
   /* placed at the parish's Junta de Freguesia: the parish is the only place the item names (lib/juntas.js) */
   /* two dotted rings, close in and further out */
   .shovel.jf-seat > span, .house.jf-seat > span, .basew.jf-seat > span, .bmew.jf-seat > span { position: relative; outline: 2px dotted var(--est-ring, #fff); outline-offset: 2px; }
@@ -4311,21 +4315,47 @@ function drawDoorBuildings(shown) {
   }
 }
 
-// Last Changes: what the last update took off the map, at its last known place (the filters apply): in its own
-// colour, with a red dashed border (white or yellow dashes elsewhere mean estimated or traced).
+// Last Changes: what the last update took off the map, at its last known place (the filters apply): drawn as it
+// was but faded, with a red dashed ring around it, like the white one of the icons placed by estimate.
 const lastGone = L.layerGroup().addTo(map);
 map.createPane("lastGone").style.zIndex = 450; // above the areas, below the markers
-const goneRenderer = L.svg({ pane: "lastGone" });
+const goneRenderer = L.svg({ pane: "lastGone" }), GONE_RED = "#ff2d2d";
+document.body.insertAdjacentHTML("beforeend", '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><mask id="goneMask" maskUnits="userSpaceOnUse"><rect fill="#fff"/><g stroke="#000" stroke-linejoin="round" stroke-linecap="round" fill-rule="evenodd"></g></mask></svg>');
+const goneMask = $("#goneMask");
+// The ring of an area or line: a wide dashed stroke along its edge. One mask for all the rings hides them inside
+// every removed shape and in a 2px gap around it, so overlapping shapes get one ring around them all.
+function goneRing(geometry, weight) {
+  const hole = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  hole.setAttribute("fill", /Polygon/.test(geometry.type) ? "#000" : "none");
+  hole.setAttribute("stroke-width", weight + 4);
+  goneMask.lastElementChild.append(hole);
+  return L.geoJSON(geometry, { pane: "lastGone", renderer: goneRenderer, interactive: false,
+    style: { color: GONE_RED, weight: weight + 8, opacity: 1, fill: false, dashArray: "5 4", lineCap: "butt", lineJoin: "round" },
+    onEachFeature: (_, l) => {
+      const update = l._updatePath;
+      l._updatePath = function () { // the mask follows the shapes as the map moves and zooms
+        update.call(this);
+        this._path.setAttribute("mask", "url(#goneMask)");
+        hole.setAttribute("d", this._path.getAttribute("d"));
+        const { min, max } = goneRenderer._bounds;
+        for (const el of [goneMask, goneMask.firstElementChild])
+          for (const [k, v] of [["x", min.x], ["y", min.y], ["width", max.x - min.x], ["height", max.y - min.y]]) el.setAttribute(k, v);
+      };
+    } });
+}
 function drawLastGone() {
   lastGone.clearLayers();
+  goneMask.lastElementChild.replaceChildren();
   if (!state.lastOnly) return;
-  for (const it of LAST.removed) {
-    if (!it.geometry || !matchProps(it.layer, it.properties)) continue;
-    const on = { pane: "lastGone", renderer: goneRenderer }, c = featColor(it.layer, it.properties || {});
+  const gone = LAST.removed.filter((it) => it.geometry && LAYERS[it.layer] && matchProps(it.layer, it.properties));
+  gone.forEach((it) => { // the rings first, under every item
+    if (!/Point/.test(it.geometry.type)) lastGone.addLayer(goneRing(it.geometry, styleFor(LAYERS[it.layer], it).weight));
+  });
+  for (const it of gone) {
     L.geoJSON(it.geometry, {
-      ...on,
-      style: { color: "#ff2d2d", weight: 2.5, opacity: 1, dashArray: "6 4", lineCap: "butt", fillColor: c, fillOpacity: 0.75 },
-      pointToLayer: (_, ll) => L.circleMarker(ll, { ...on, radius: 9 }),
+      pane: "lastGone", renderer: goneRenderer,
+      style: { ...styleFor(LAYERS[it.layer], it), className: "gone-shape" },
+      pointToLayer: (_, ll) => markerFor(LAYERS[it.layer], it, ll).on("add", (ev) => ev.target.getElement()?.classList.add("gone")),
     }).eachLayer((l) => {
       l.view = { focus: [it.layer, it.id, it] }; // for the Back button
       l.bindTooltip(`Removed: ${esc(it.label)}`, { sticky: true });
@@ -4663,7 +4693,7 @@ let recentBefore = true;
   else {
     const n = { added: 0, modified: 0 };
     for (const c of Object.values(LAST.items)) n[c.kind]++;
-    row.title = `Only what the last update (${fmtDate(LAST.time.slice(0, 10))}) changed${LAST.since ? ` since the one before (${fmtDate(LAST.since.slice(0, 10))})` : ""}: ${n.added} new, ${n.modified} changed and ${LAST.removed.length} removed (red dashed border). Turns Recent Only off.`;
+    row.title = `Only what the last update (${fmtDate(LAST.time.slice(0, 10))}) changed${LAST.since ? ` since the one before (${fmtDate(LAST.since.slice(0, 10))})` : ""}: ${n.added} new, ${n.modified} changed and ${LAST.removed.length} removed (faded, red dashed ring). Turns Recent Only off.`;
     box.checked = state.lastOnly;
     box.addEventListener("change", () => {
       state.lastOnly = box.checked;
