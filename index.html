@@ -2807,7 +2807,8 @@ function nearbyItems(layerName, id) {
     if (d <= NEAR_M) out.push({ d, cons: i, color: c.color, title: p.name || (c.kind === "site" ? "Building site" : `Unnamed ${c.label.toLowerCase()} section`),
       what: c.kind === "site" ? "Building site (OpenStreetMap)" : p.stage === "planned" ? `${plannedWhat(p)} (OpenStreetMap)` : `${c.label} under construction (OpenStreetMap)`, sub: p.opening_date ? `opening ${p.opening_date}` : "", hidden });
   });
-  return out.sort((a, b) => a.d - b.d);
+  const same = (n) => (n.layer === layerName ? 0 : 1); // the item's own kind first, then the nearest
+  return out.sort((a, b) => same(a) - same(b) || a.d - b.d);
 }
 function nearbyHtml(layerName, id) {
   const items = nearbyItems(layerName, id);
@@ -3270,6 +3271,19 @@ const clusters = [];
 const clusterOf = new Map(); // entry -> its group's marker
 const placeOf = (p) => p?.rua || p?.sitio || p?.lugar || "";
 const groupPlace = (p) => (splitDoors && p?.local === "porta" ? "" : placeOf(p));
+// Where areas overlap, the smaller are drawn (and clicked) above the bigger; lines and dots above them all.
+const areaOf = (e) => (e.area ??= shapeOf(e.f.geometry).polys.reduce((s, rs) => s + rs.reduce((t, r, i) => t + (i ? -1 : 1) * ringArea(r), 0), 0));
+function ringArea(r) {
+  const [ox, oy] = r[0]; // from the first corner: the coordinates are large
+  let a = 0;
+  for (let i = 1; i < r.length; i++) a += (r[i - 1][0] - ox) * (r[i][1] - oy) - (r[i][0] - ox) * (r[i - 1][1] - oy);
+  return Math.abs(a) / 2;
+}
+function stackByArea(shown) {
+  const shapes = shown.filter((e) => e.lf.bringToFront); // markers have their own order
+  for (const e of shapes.sort((a, b) => areaOf(b) - areaOf(a))) e.lf.bringToFront();
+  highlight.eachLayer((l) => l.bringToFront?.());
+}
 // Puts the shown items on the map: those that share a place as one numbered marker, the rest
 // each on its own. Grouped items are never added (adding thousands of icons only to take them off
 // again was most of the time, e.g. all Alojamento Local licences with Recent Only off).
@@ -3304,6 +3318,7 @@ function clusterize(shown) {
   }
   for (const e of shown) { const g = groups[e.layer.name]; if (clusterOf.has(e)) g.removeLayer(e.lf); else g.addLayer(e.lf); }
   for (const m of clusters) groups[m.members[0].layer.name].addLayer(m);
+  stackByArea(shown);
 }
 // Crossing SPLIT_ZOOM: the groups are made again; an open popup opens again on its item's new marker.
 map.on("zoomend", () => {
