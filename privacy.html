@@ -31,11 +31,12 @@
     try { const q = sessionStorage.getItem("mapSearch"); if (q) document.getElementById("back").href = "index.html" + q; } catch {}
   </script>
   <h1>About and privacy</h1>
-  <p class="muted">Last updated 12 December 2026</p>
+  <p class="muted">Last updated 20 December 2026</p>
 
   <p>Porto Urban Operations Watcher is an independent, non-commercial map of what is being planned and built in
-  Porto: building permits and works, the city's planning decisions and notices, public works and their contracts,
-  traffic restrictions, public consultations, hotels and short-term rentals, affordable housing, property auctions.
+  Porto: building permits and works, the city's planning decisions and notices, urban studies and projects, public
+  works and their contracts, urban rehabilitation, traffic restrictions, public consultations, local news, hotels and
+  short-term rentals, affordable housing, heritage, historic shops, museums, property auctions.
   It brings together information that public bodies already publish, so that residents can follow changes in their
   street and neighbourhood. It is not run by, or affiliated with, the Câmara Municipal do Porto or any of the sources
   below. The information may be incomplete or out of date: the sources' own pages are the reference, and each item
@@ -53,12 +54,21 @@
   <ul>
     <li><b>Câmara Municipal do Porto</b>: the urban operations map (<a href="https://websig.cm-porto.pt/en/map/pmou/">PMOU</a>),
       the monthly summaries of planning decisions, the <a href="https://bme.cm-porto.pt/">Boletim Municipal</a>, notices,
-      public auctions, the <a href="https://transito.cm-porto.pt/">traffic platform</a>, the city's GIS layers (door numbers, plots).</li>
+      public auctions, the <a href="https://transito.cm-porto.pt/">traffic platform</a>, the city's GIS layers (door numbers, plots), its
+      <a href="https://dadosabertos.cm-porto.pt/">open data</a> (the 2021 city plan), the documents of studies and projects
+      (<a href="https://munigeo.cm-porto.pt/">munigeo</a>, <a href="https://portaldomunicipe.cm-porto.pt/">Portal do Munícipe</a>),
+      the news of <a href="https://www.porto.pt/pt/noticias">porto.pt</a> and the list of
+      <a href="https://atividadeseconomicas.cm-porto.pt/comercio/porto-de-tradicao">Porto de Tradição</a> shops.</li>
     <li><b>Other public bodies</b>: <a href="https://diariodarepublica.pt/">Diário da República</a>,
       <a href="https://www.base.gov.pt/">BASE</a> (public contracts), <a href="https://participa.pt/">participa.pt</a>,
       <a href="https://dadosabertos.turismodeportugal.pt/">Turismo de Portugal</a> (hotels; Registo Nacional de Alojamento Local),
-      Património Cultural, GO Porto, Domus Social, Porto Vivo SRU, STCP, the parish councils (Juntas and Assembleias de Freguesia),
-      <a href="https://www.e-leiloes.pt/">e-leiloes.pt</a> (court-ordered sales).</li>
+      Património Cultural, GO Porto, Domus Social, Porto Vivo SRU, STCP, Metro do Porto, Infraestruturas de Portugal,
+      APA (environmental consultation documents), DGT (the
+      <a href="https://pcgt.dgterritorio.gov.pt/">register of land-use plans</a>, parish limits), the parish councils
+      (Juntas and Assembleias de Freguesia), <a href="https://www.e-leiloes.pt/">e-leiloes.pt</a> (court-ordered sales).</li>
+    <li><b>Other sites</b>: local news from <a href="https://www.publico.pt/local/porto">Público</a>; some plans shared on
+      the <a href="https://www.skyscrapercity.com/">SkyscraperCity</a> forum, which are not among the city's documents and
+      are marked as such; museums' own websites, among them <a href="https://museudoporto.pt/">Museu do Porto</a>.</li>
     <li><b>OpenStreetMap</b> (places, bairros, museums, construction sites, cycle lanes, outlines):
       © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</li>
     <li><b>Base map</b>: Esri; roads and works © OpenStreetMap contributors.</li>
@@ -73,7 +83,8 @@
     <li><b>Names of private people are left out</b> and shown as "[name]": people who applied for a permit or a
       planning decision, people named in notices, people quoted or mentioned in the minutes of public meetings, holders
       of short-term rental licences, owners of property in court-ordered sales. Names of companies and public bodies stay, as do
-      contractors in public contracts, which the law requires to be published.</li>
+      contractors in public contracts, which the law requires to be published. News headlines are shown as their publisher
+      wrote them, so they can name people.</li>
     <li><b>Quotes about people's circumstances are left out</b>: passages of minutes about health, age, family,
       disability, poverty, eviction, debt, the police or crime.</li>
     <li><b>Addresses</b> are shown because the map is about places: a planning request, a works licence or a
