@@ -700,8 +700,9 @@ const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followu
   "morada", "rua", "lugar", "codigo_postal", // every layer: in the popup's Address box (addressBox)
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
-  "pdf", "pdf_paginas", "pdf_mb", "pdf_titulo", "pdf_local", "pdf_mais", // studies and projects: the document's link in the popup (studyPdf)
-  "sem_area", "fonte_plano", "estudo_ligado", "texto_ocr", "nota_local", "so_limite", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
+  "pdf", "pdf_paginas", "pdf_mb", "pdf_titulo", "pdf_local", "pdf_mais", "pdf_zip", // studies and projects: the document's link in the popup (studyPdf)
+  "estado_oru", "operacao", "projeto_oru", "entidade_oru", "area_oru", "locais_oru", "acao", "fotos", "data_mapa", // Porto Vivo's rehabilitation operations: said at the top of the popup
+  "sem_area", "fonte_plano", "plano_oficial", "estudo_ligado", "texto_ocr", "nota_local", "nota_area", "so_limite", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
   "url_edital", "url_boletim", "titulo", "local", "pmou", "prazo_aprox", "assunto", "excerto", "publico", "fonte", // Boletim Municipal: said at the top of the popup
   "url_ato", "sumario", "tema", // Diário da República: likewise
@@ -770,6 +771,11 @@ const DEMOLICOES = "demolicoes"; // every planning decision whose request includ
 const CEDENCIAS = "cedencias"; // land given to the city as a condition of building (from the planning decisions)
 const PORTOVIVO = "portovivo"; // Porto Vivo, SRU's homes for affordable rent, from its draws (portovivosru.pt)
 const PORTOVIVO_PAGE = "https://portovivosru.pt/arrendamento-acessivel";
+// Porto Vivo, SRU's rehabilitation operations (ORU): the located actions of its maps, in their status's colour
+// (GO Porto's ones); undated, so Recent Only leaves them alone; the finished ones start unticked.
+const ORU = "oru";
+const ORU_PAGE = "https://oru.portovivosru.pt/";
+const ORU_STATUS = { "Em curso": "#16a34a", "Por iniciar": "#2563eb", "Concluída": "#64748b" };
 const LEILOES = "leiloes"; // property auctions: court-ordered sales (e-leiloes.pt) and the city's hastas públicas (cm-porto.pt)
 // Património Cultural (heritage): classified buildings and sites.
 // Reference layers: they start unticked and "Recent only" leaves them alone.
@@ -943,9 +949,9 @@ const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ?
 // What a study's PDF draws (the Current & Future filter; data/estudos-limite.json).
 const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
-// Where a study's PDF is (the Source filter): the city's server, or the forum some projects' plans were shared on.
-const STUDY_SOURCES = ["City's documents", "SkyscraperCity", "No PDF"];
-const studySource = (p) => STUDY_SOURCES[p.fonte_plano ? 1 : p.pdf ? 0 : 2];
+// Where a study's PDF is (the Source filter): the city's sites, a public consultation on Participa, or the forum some projects' plans were shared on.
+const STUDY_SOURCES = ["City's documents", "Participa", "SkyscraperCity", "No PDF"];
+const studySource = (p) => STUDY_SOURCES[p.plano_oficial ? (p.plano_oficial.url.startsWith("https://participa.pt/") ? 1 : 0) : p.fonte_plano ? 2 : p.pdf ? 0 : 3];
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
 const useSvg = (v) => badgeSvg(USE_PATHS[v]);
@@ -1178,6 +1184,9 @@ const affIcon = (p) => L.divIcon({ className: `bmew${p.decisao_tipo === "Refused
 const PV_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'
   + '<path d="M5 21V6l7-3 7 3v15z" fill="#fff"/>'
   + '<path d="M8 8.5h2.4v2.4H8zm5.6 0H16v2.4h-2.4zM8 13h2.4v2.4H8zm5.6 0H16v2.4h-2.4zM10.6 21v-3.6h2.8V21z" fill="#0891b2"/></svg>';
+// Rehabilitation operations: a paint roller on the status's colour (the actions given as points).
+const oruIcon = (p) => L.divIcon({ className: "bmew", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
+  html: `<span style="background:${ORU_STATUS[p.estado_oru] || layerColor(ORU)}">${badgeSvg(DR_PATHS["Reabilitação urbana (ARU/ORU)"])}</span>` });
 const pvOpen = (p) => p.estado === "Candidaturas abertas" || p.estado === "Seleção das habitações";
 const pvIcon = (p) => L.divIcon({ className: `bmew${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
@@ -1310,6 +1319,7 @@ const LAYER_EN = {
   demolicoes: "Decisions with a demolition",
   acessivel: "Decisions about affordable housing",
   portovivo: "Porto Vivo: homes for affordable rent",
+  oru: "Porto Vivo: rehabilitation operations",
   tradicao: "Porto de Tradição: historic shops",
   museus: "Museums",
   publico: "Público: Porto local news",
@@ -1395,7 +1405,7 @@ const VALUE_EN = {
   "UOPG": "Planning and management unit (UOPG)", "UNID_EXEC": "Execution unit",
   "EMP_MUNIC": "Municipal company", "Empresa Municipal": "Municipal company",
   // GO Porto
-  "Em curso": "In progress", "Em concurso": "Tendering", "A iniciar": "Starting soon", "Contratado": "Contract signed", "Concurso lançado": "Tender published",
+  "Em curso": "In progress", "Em concurso": "Tendering", "A iniciar": "Starting soon", "Por iniciar": "Not started", "Concluída": "Finished", "Contratado": "Contract signed", "Concurso lançado": "Tender published",
   "Mobilidade": "Mobility", "Educação": "Education", "Cultura": "Culture", "Desporto": "Sport",
   "Espaço Público": "Public space", "Saúde": "Health", "Obras de Arte": "Bridges and structures",
   "Ambiente": "Environment", "Proteção Civil": "Civil protection",
@@ -1502,7 +1512,7 @@ const inkFor = (hex) => {
 const layerColor = (name) => (LAYERS[name] && LAYERS[name].color) || "#64748b";
 // Studies and projects: one yellow for studies, a deeper one for projects.
 const STUDY_COLOR = "#fef9c3", PROJECT_COLOR = "#facc15";
-const featColor = (name, p) => name === "Estud_proj" ? (p?.tipo_de_trabalho === "Projeto" ? PROJECT_COLOR : STUDY_COLOR) : layerColor(name);
+const featColor = (name, p) => name === "Estud_proj" ? (p?.tipo_de_trabalho === "Projeto" ? PROJECT_COLOR : STUDY_COLOR) : name === ORU ? ORU_STATUS[p?.estado_oru] || layerColor(name) : layerColor(name);
 // Day badges take the colour the item has on the map: for GO Porto, its status (shovel) colour.
 const badgeColor = (name, p) => (name === GOPORTO ? gpColor(p?.estado) : featColor(name, p));
 // Age as calendar years, months and days since the start date: "17d", "1m 3d", "1y 2m".
@@ -2539,19 +2549,19 @@ const STUDY_WHERE = { processo: (p) => `at the study with the same process numbe
   lugar: (p) => `at <b>${esc(p.lugar || "")}</b>, the place its PDF names`,
   mao: (p) => `by hand, from what its drawing shows${p.nota_local ? `: ${esc(p.nota_local)}` : ""}` };
 const studyWhere = (layerName, p) => layerName !== "Estud_proj" || !p?.sem_area ? ""
-  : p.local === "area" ? whereLine(`<span class="badge" style="background:#64748b">Traced area</span> Not on the city's map: its area (dashed) is traced from the drawing in its PDF, so it is approximate.${p.fonte_plano ? "" : ` Its number on the city's server is ${esc(p.id)}.`}`)
+  : p.local === "area" ? whereLine(`<span class="badge" style="background:#64748b">Traced area</span> Not on the city's map: its area (dashed) is ${p.nota_area ? esc(p.nota_area) : "traced from the drawing in its PDF, so it is approximate."}${p.fonte_plano || p.plano_oficial ? "" : ` Its number on the city's server is ${esc(p.id)}.`}`)
   : !STUDY_WHERE[p.local] ? whereLine(`<span class="badge" style="background:#64748b">Not on the map</span> Not on the city's map, and its PDF names no street or place that could be found${p.texto_ocr ? " (its text read from the scanned sheet)" : ""}: open the PDF to see where it is. Its number on the city's server is ${esc(p.id)}.`)
   : whereLine(`<span class="badge" style="background:#64748b">No area</span> Not on the city's map: placed ${STUDY_WHERE[p.local](p)}${p.texto_ocr && p.local !== "mao" ? " (its text read from the scanned sheet)" : ""}. Its number on the city's server is ${esc(p.id)}.`);
 // The forum's server only lets its files be downloaded, so their link says so; on this computer Full screen opens the copy kept here.
 const studyPdf = (layerName, p) => {
   if (layerName !== "Estud_proj" || !/^https:\/\//.test(p?.pdf || "")) return "";
   const local = Number.isInteger(p.id) ? `estudos-pdf/${p.id}` : p.pdf_local ? `estudos-pdf-extra/${p.pdf_local}` : null;
-  const docs = [{ titulo: p.pdf_titulo, pdf: p.pdf, paginas: p.pdf_paginas, mb: p.pdf_mb, local },
-    ...(p.pdf_mais || []).map((d) => ({ ...d, local: `estudos-pdf-extra/${d.local}` }))];
+  const docs = [{ titulo: p.pdf_titulo, pdf: p.pdf, paginas: p.pdf_paginas, mb: p.pdf_mb, zip: p.pdf_zip, local },
+    ...(p.pdf_mais || []).map((d) => ({ ...d, local: d.local && `estudos-pdf-extra/${d.local}` }))];
   return studyWhere(layerName, p) + docs.map((d) => {
     const name = d.titulo || `${p.tipo_de_trabalho === "Projeto" ? "Project" : "Study"} document`;
-    return `<div class="det addr doc">${ICON_DOC}<div><a href="${esc(d.pdf)}" target="_blank" rel="noopener" title="${p.fonte_plano ? "Download the document from SkyscraperCity" : "Open the document where it is published"}">${p.fonte_plano ? "Download: " : ""}${esc(name)}</a>
-    <div class="s">${["PDF", d.paginas && `${d.paginas} page${d.paginas > 1 ? "s" : ""}`, d.mb && `${d.mb} MB`, p.fonte_plano && "SkyscraperCity"].filter(Boolean).join(" · ")}</div></div>${PDF_LOCAL && d.local
+    return `<div class="det addr doc">${ICON_DOC}<div><a href="${esc(d.pdf)}" target="_blank" rel="noopener" title="${d.zip ? "Download the document in a ZIP file" : p.fonte_plano ? "Download the document from SkyscraperCity" : "Open the document where it is published"}">${p.fonte_plano || d.zip ? "Download: " : ""}${esc(name)}</a>
+    <div class="s">${[d.zip ? "ZIP of PDFs" : "PDF", d.paginas && `${d.paginas} page${d.paginas > 1 ? "s" : ""}`, d.mb && `${d.mb} MB`, p.fonte_plano && "SkyscraperCity"].filter(Boolean).join(" · ")}</div></div>${PDF_LOCAL && d.local
       ? `<button type="button" class="chip pdf-full" data-file="${esc(d.local)}" title="Open the PDF full screen, from the copy on this computer (Esc to leave)">${ICON_FULL}Full screen</button>` : ""}</div>`;
   }).join("");
 };
@@ -2773,6 +2783,12 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
       : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>: its door number is not in the city's door data.`
       : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>.`)}
     ${srcLine(`On portovivosru.pt: ${link(p.url, "the draw")}${p.url_brochura ? ` · ${link(p.url_brochura, "brochure (PDF)")}` : ""} · the rent is the most it costs: households with a subsidy pay less`)}` : "";
+  // Rehabilitation operations: status, operation, the project it is part of, body, photos, the map it comes from.
+  const or = layerName === ORU && p ? `
+    <div class="lt"><span class="badge" style="background:${featColor(ORU, p)}">${esc(tr(p.estado_oru || ""))}</span> ${esc(p.operacao || "")} · action ${esc(p.acao || "")}</div>
+    <div class="det">${p.entidade_oru ? `<div><b>By</b> ${esc(p.entidade_oru)}</div>` : ""}${p.projeto_oru ? `<div><b>Project</b> ${esc(p.projeto_oru)}</div>` : ""}${p.area_oru ? `<div><b>Area</b> ${m2(p.area_oru)}</div>` : ""}</div>
+    ${whereLine(`${p.locais_oru ? `One of the <b>${esc(p.locais_oru)}</b> places this action is drawn at. ` : ""}Drawn as on Porto Vivo's map, which is indicative.`)}
+    ${srcLine(`On oru.portovivosru.pt: ${link(p.url, "its map, with the description")}${(p.fotos || []).map((u, i, a) => ` · ${link(u, a.length > 1 ? `photo ${i + 1}` : "photo")}`).join("")} · ${p.data_mapa ? `status as of ${esc(fmtDate(p.data_mapa))}, when the map was last changed` : "no date given"}`)}` : "";
   // Land given to the city: status, area and purpose, the works, the decisions there, where, the source.
   const ce = layerName === CEDENCIAS && p ? `
     <div class="lt"><span class="badge" style="background:${CED_STATE_COLOR[p.estado_cedencia] || "#94a3b8"}">${esc(tr(p.estado_cedencia || ""))}</span>
@@ -2833,13 +2849,13 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // How it was placed (the whereLines, wherever the layer says them) goes in the address's box.
   const notes = [];
   let chips = ""; // the layer's lines that start with a chip (kind, status, date): first, right under the header
-  const body = `${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}<!--hz-->${studyPdf(layerName, p)}`.replace(/<div class="lt meta where">[\s\S]*?<\/svg><span>([\s\S]*?)<\/span><\/div>/g, (_, n) => { notes.push(n); return ""; })
+  const body = `${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${or}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}<!--hz-->${studyPdf(layerName, p)}`.replace(/<div class="lt meta where">[\s\S]*?<\/svg><span>([\s\S]*?)<\/span><\/div>/g, (_, n) => { notes.push(n); return ""; })
     .replace(/<div class="lt"><span class="badge"[\s\S]*?<\/div>/g, (line) => { chips += line; return ""; })
     .replace("<!--hz-->", () => hz); // the heritage note starts with a chip too, but is a note: for the footer
   // Only blocks in the middle: the loose text between them goes in the footer, then what the page works out by itself
   // (active since, deadline, waiting time, what followed, first seen).
   const mid = document.createElement("template");
-  mid.innerHTML = `${body}${p?.sem_area ? srcLine(p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}`;
+  mid.innerHTML = `${body}${p?.sem_area ? srcLine(p.plano_oficial ? `${esc(p.plano_oficial.onde)}: <a href="${esc(p.plano_oficial.url)}" target="_blank" rel="noopener">${esc(p.plano_oficial.texto)}</a> · not among the city's documents of studies` : p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}`;
   let blocks = "", foot = "";
   for (const n of mid.content.children) n.matches(".det") ? blocks += n.outerHTML : n.textContent.trim() && (foot += n.outerHTML);
   foot += ageLine(p, layerName) + dueLine(layerName, p) + waitLine(layerName, p, x) + followLine(layerName, p || {}, x) + seenLine(layerName, id);
@@ -3253,7 +3269,7 @@ const recentStyle = (f) => { const c = cutoff(); return f.d?.[0] >= c || f.s >= 
 // Whether the date filters let an item through.
 const datePasses = (name, f) => {
   if (state.lastOnly) return !!lastOf(name, f.id);
-  if (HERITAGE.includes(name) || name === TRADICAO || name === MUSEUS) return true;
+  if (HERITAGE.includes(name) || name === TRADICAO || name === MUSEUS || name === ORU) return true;
   if (upcomingItem(name, f) && (state.upcoming[upcomingKey(name)] || name !== LEILOES)) return state.upcoming[upcomingKey(name)];
   return !state.recentOnly || recentStyle(f);
 };
@@ -3274,6 +3290,8 @@ function styleFor(layer, f) {
   // (a whole district, such as the Zona histórica, only tinted, so what lies in it stays readable)
   if (layer.name === PATRI) { const big = heritageBig(f); return { color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: big ? 0.06 : 0.35, ...(!big && { className: "her-fill" }), ...(f.properties?.grau === "Em vias de classificação" && { dashArray: "5 4", fillOpacity: big ? 0.04 : 0.2 }) }; }
   if (layer.name === "Estud_proj") return { color: c === STUDY_COLOR ? "#fde047" : c, weight: hot ? 2.5 : 1.5, opacity: 1, fillColor: c, fillOpacity: hot ? 0.6 : 0.4, ...(f.properties?.local === "area" && { weight: hot ? 3 : 2, dashArray: "7 5" }) }; // dashed: traced from its PDF
+  // Rehabilitation operations: dashed while not started; the lines (streets, paths) bolder.
+  if (layer.name === ORU) return { color: c, weight: /Line/.test(f.geometry?.type) ? 4 : 1.5, opacity: 0.9, fillColor: c, fillOpacity: 0.15, ...(f.properties?.estado_oru === "Por iniciar" && { dashArray: /Line/.test(f.geometry?.type) ? "8 7" : "5 4" }) };
   return { color: c, weight: hot ? 2.5 : 1, opacity: hot ? 1 : 0.8, fillColor: c, fillOpacity: hot ? 0.45 : 0.15 };
 }
 
@@ -3338,6 +3356,8 @@ const layerMarker = (layer, f, ll) => layer.name === GOPORTO
     ? L.marker(ll, { pane: "bmew", icon: affIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === PORTOVIVO
     ? L.marker(ll, { pane: "bmew", icon: pvIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
+    : layer.name === ORU
+    ? L.marker(ll, { pane: "bmew", icon: oruIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === ALOJ
     ? L.marker(ll, { pane: "bmew", icon: alIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : isJfNews(layer.name)
@@ -3552,7 +3572,7 @@ const FACETS = [
     tip: "Whether the PDF draws the proposed buildings, streets or gardens, or only marks the area",
     icon: (v) => DRAWING_ORDER.includes(v) ? `<span class="sw" style="box-sizing:border-box;border:2px solid ${STUDY_COLOR};background:${v === DRAWING_ORDER[0] ? STUDY_COLOR : "transparent"}"></span>` : "" },
   { field: "fonte_estudo", title: "Source", layers: ["Estud_proj"], order: STUDY_SOURCES, value: studySource, has: () => true,
-    tip: "Where the PDF is: among the city's documents, or shared on the SkyscraperCity forum" },
+    tip: "Where the PDF is: among the city's documents, in a public consultation on Participa, or shared on the SkyscraperCity forum" },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
@@ -3600,6 +3620,8 @@ const FACETS = [
   { field: "grau", title: "Grade", layers: [PATRI] },
   { field: "estado_loja", title: "Status", layers: [TRADICAO] },
   { field: "tema_museu", title: "Theme", layers: [MUSEUS] },
+  { field: "estado_oru", title: "Status", layers: [ORU] },
+  { field: "operacao", title: "Operation", layers: [ORU] },
   { field: "tipo_artigo", title: "Kind", layers: [PUBLICO] },
   { field: "ano_publico", title: "Year", layers: [PUBLICO] },
   { field: "tema_portopt", title: "Topic", layers: [PORTOPT] },
@@ -3640,6 +3662,7 @@ const MAIN_FACETS = [
   [PARTICIPA, "estado", ["Aberta", "Em análise", "Encerrada"]],
   [PATRI, "grau", ["Monumento nacional", "Interesse público", "Interesse municipal", "Em vias de classificação"]],
   [LEILOES, "origem", ["Venda judicial", "Câmara do Porto"]],
+  [ORU, "estado_oru", ["Em curso", "Por iniciar", "Concluída"]],
   [TRADICAO, "estado_loja", ["Em atividade", "Encerrado"]],
   [MUSEUS, "tema_museu", ["Arte", "Casas-museu", "História", "Arte sacra", "Ciência e técnica", "Experiências", "Outros"]],
 ].map(([layer, field, order]) => ({ layer, order, fc: FACETS.find((fc) => fc.field === field && fc.layers.includes(layer)) })).filter((m) => m.fc);
@@ -3666,12 +3689,14 @@ const facetValues = (fc) => {
 // Values that start unticked, unless the page opens on an item of that layer (a shared link):
 // - planning department decisions (about 13,000 items, all months old): every kind of request;
 // - heritage, the classified buildings: every grade; the historic shops (Porto de Tradição): open and closed; the museums: every theme;
+// - Porto Vivo's rehabilitation operations: the finished actions;
 // - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked;
 // - the studies whose PDF only outlines the area (the Current & Future filter).
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
 const startsOff = (fc, v, opened = openedOn(fc.layers)) => !opened && ((fc === PAR_DECISION_FACET)
   || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS) && m.fc === fc)
+  || (fc.field === "estado_oru" && v === "Concluída")
   || (fc.field === "desenho_estudo" && v === DRAWING_ORDER[1])
   || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
 // Each filter's values; those new since the last call (the older items) get the start rules.
@@ -3689,7 +3714,7 @@ setFacetValues();
 const facetOk = (layerName, p) => FACETS.every((fc) => !inFacet(fc, layerName, p) || !state.off[fc.field].has(facetVal(p, fc)));
 // Sidebar sections: each source's layers, then its sub-filters, all sorted A-Z.
 const SECTIONS = [
-  { title: "PMOU: urban planning", key: "pmou-urban-planning", url: D.source, layers: (n) => !n.startsWith("transito") && n !== GOPORTO && n !== DOMUS && n !== BASE && n !== BME && n !== DR && n !== STCP && n !== METRO && n !== PARECERES && n !== JFC && n !== JFA && n !== JFB && n !== JFBA && !isJfAssembly(n) && n !== TURISMO && n !== PARTICIPA && n !== LEILOES && n !== CEDENCIAS && n !== DEMOLICOES && n !== ACESSIVEL && n !== PORTOVIVO && n !== ALOJ && n !== DESAF && !HERITAGE.includes(n) && n !== TRADICAO && n !== MUSEUS && n !== PUBLICO && n !== PORTOPT },
+  { title: "PMOU: urban planning", key: "pmou-urban-planning", url: D.source, layers: (n) => !n.startsWith("transito") && n !== GOPORTO && n !== DOMUS && n !== BASE && n !== BME && n !== DR && n !== STCP && n !== METRO && n !== PARECERES && n !== JFC && n !== JFA && n !== JFB && n !== JFBA && !isJfAssembly(n) && n !== TURISMO && n !== PARTICIPA && n !== LEILOES && n !== CEDENCIAS && n !== DEMOLICOES && n !== ACESSIVEL && n !== PORTOVIVO && n !== ORU && n !== ALOJ && n !== DESAF && !HERITAGE.includes(n) && n !== TRADICAO && n !== MUSEUS && n !== PUBLICO && n !== PORTOPT },
   { title: "GO Porto: public works", key: "go-porto", url: "https://goporto.pt/", layers: (n) => n === GOPORTO },
   { title: "CM Porto: traffic restrictions", key: "traffic-restrictions", url: "https://transito.cm-porto.pt/", layers: (n) => n.startsWith("transito") },
   { title: "Domus Social: housing works", key: "domus-social", url: "https://domussocial.pt/bairros-lista", layers: (n) => n === DOMUS },
@@ -3706,6 +3731,8 @@ const SECTIONS = [
   // Affordable housing: Porto Vivo's homes for affordable rent (its draws), and the planning decisions about
   // affordable or controlled-cost housing (from the planning decisions, since 2020).
   { title: "Porto Vivo & CM Porto: affordable housing", key: "affordable-housing", url: PORTOVIVO_PAGE, layers: (n) => n === PORTOVIVO || n === ACESSIVEL },
+  // Porto Vivo's rehabilitation operations: a row per status.
+  { title: "Porto Vivo: rehabilitation operations", key: "porto-vivo-rehabilitation", url: ORU_PAGE, layers: (n) => n === ORU },
   { title: "Turismo de Portugal: hotels and short-term rentals", key: "turismo-de-portugal-hotels", url: "https://dadosabertos.turismodeportugal.pt/", layers: (n) => n === TURISMO || n === ALOJ },
   { title: "Leilões: property auctions", key: "leiloes-property-auctions", url: "https://www.e-leiloes.pt/", layers: (n) => n === LEILOES },
   { title: "STCP: bus service changes", key: "stcp-bus-service-changes", url: "https://stcp.pt/pt/viajar/alteracoes-de-servico", layers: (n) => n === STCP },
@@ -3719,7 +3746,7 @@ const SECTIONS = [
 const byTitle = (a, b) => (LAYER_SHORT[a.name] ?? a.title).localeCompare(LAYER_SHORT[b.name] ?? b.title, "pt");
 // Sidebar names where the section heading already says what they are (popups keep the full name).
 const LAYER_SHORT = { transito: "Public works", transito_part: "Private works", domus: "Works", bme: "Notices", jfcampanha: "Campanhã: news", jfcassembleia: "Campanhã", jfbonfim: "Bonfim: news", jfbassembleia: "Bonfim", jflassembleia: "Lordelo do Ouro e Massarelos", jfpassembleia: "Paranhos", jfchassembleia: "Centro Histórico", turismo: "Hotels", participa: "Consultations", leiloes: "Auctions", cedencias: "Land entering the public domain", demolicoes: "Includes demolition", acessivel: "Affordable housing", desafetacoes: "Land leaving the public domain",
-  patrimonio: "Classified heritage", acessivel: "Planning decisions", alojamento_local: "Alojamento Local", portovivo: "Porto Vivo: homes in its draws", tradicao: "Historic shops", museus: "Museums", publico: "Público: local news", portopt: "Porto.: the city's news" }; // BASE has status rows instead
+  patrimonio: "Classified heritage", acessivel: "Planning decisions", alojamento_local: "Alojamento Local", portovivo: "Porto Vivo: homes in its draws", oru: "Rehabilitation operations", tradicao: "Historic shops", museus: "Museums", publico: "Público: local news", portopt: "Porto.: the city's news" }; // BASE has status rows instead
 // Icons' hover text, now that the checkboxes are known: the checkbox it is under · label · date
 // (the section's main row: a stage, a status, a kind; else its layer's row).
 const ROW_FACET = { [GOPORTO]: GP_STATUS_FACET, [BASE]: BASE_BODY_FACET, [BME]: BME_STAGE_FACET, [DR]: DR_KIND_FACET, [STCP]: STCP_REASON_FACET,
@@ -3841,7 +3868,8 @@ function mainFacetHtml({ layer, order, fc }) {
   fc.values.sort((a, b) => rank(a) - rank(b)); // before the counts are filled in by index
   return fc.values.map((v, j) => `
   <label class="layer-toggle"><input type="checkbox" class="gp-status" data-field="${fc.field}" value="${esc(v)}"${state.off[fc.field].has(v) ? "" : " checked"}>
-    ${layer === TURISMO && TUR_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${glyphSvg(TUR_PATHS[v])}</span>`
+    ${layer === ORU ? iconSw(ORU_STATUS[v] || layerColor(ORU), badgeSvg(DR_PATHS["Reabilitação urbana (ARU/ORU)"]))
+      : layer === TURISMO && TUR_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${glyphSvg(TUR_PATHS[v])}</span>`
       : layer === LEILOES && LEILAO_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${badgeSvg(LEILAO_PATHS[v])}</span>`
       : layer === PARTICIPA && PARTICIPA_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${badgeSvg(PARTICIPA_PATHS[v])}</span>`
       : layerGlyph(layer) ? iconSw(layerColor(layer), layerGlyph(layer) + badge(layer, v)) : `<span class="sw base-sw" style="background-color:${layerColor(layer)}"></span>`}${esc(tr(v))}<span class="n" id="fv-${i}-${j}"></span></label>`).join("");
@@ -3986,7 +4014,7 @@ const newest = (dates) => dates.filter(Boolean).sort((a, b) => Date.parse(b) - D
 // the others. Decided the first time a section has rows (some only get them with the older items),
 // so a section keeps its place when ticked.
 const SECT_LATE = new Map(); // section -> true: after the others
-const NO_TS_SECTS = [sectSlug("Heritage (Património Cultural)") /* its key */, "porto-de-tradicao", "museums", LINES_SECT, OSM_SECT]; // items with no dates
+const NO_TS_SECTS = [sectSlug("Heritage (Património Cultural)") /* its key */, "porto-de-tradicao", "museums", "porto-vivo-rehabilitation", LINES_SECT, OSM_SECT]; // items with no dates
 function orderSections() {
   const box = $("#layers"), groups = [...box.children].filter((g) => g.classList.contains("sect-group"));
   const key = (g) => g.querySelector(".solo")?.dataset.sect || g.querySelector(".sect")?.textContent;
@@ -4669,6 +4697,7 @@ function symbolKey(layerName, id, p) {
     else if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated"]);
   }
   // An outline's fill: strong when its date is in the Recent period, nearly transparent when older (styleFor).
+  else if (layerName === ORU) { if (p.estado_oru === "Por iniciar") rows.push(["", "Dashed outline: not started"]); }
   else if (!isRestriction(layerName) && layerName !== PATRI && f.geometry) {
     const hot = recentStyle(f), c = featColor(layerName, p);
     rows.push([`<span class="sw" style="display:inline-block;background:${c}${hot ? "" : ";opacity:.35"}"></span>`,
