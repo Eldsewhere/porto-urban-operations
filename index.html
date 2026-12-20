@@ -398,11 +398,10 @@
   .sw.icon-sw.est { outline: 1.5px dashed var(--muted); outline-offset: 1.5px; }
   .sw.idl-sw.est { outline: 1.5px dashed var(--muted); outline-offset: 1.5px; }
   .pop .desc { margin: 4px 0 6px; font-size: 12.5px; max-width: 320px; }
-  .pop .pdf-acts { margin-top: 4px; }
-  .pop .pdf-view { margin: 4px 0 8px; background: var(--bg2); }
-  .pop .pdf-view iframe { display: block; width: 100%; box-sizing: border-box; height: min(420px, 55vh); border: 1px solid var(--muted); border-radius: 4px; }
-  .pop .pdf-view:fullscreen { background: #fff; }
-  .pop .pdf-view:fullscreen iframe { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+  .pdf-view { position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column; background: var(--bg2); }
+  .pdf-view iframe { flex: 1; width: 100%; border: 0; }
+  .pdf-view button { align-self: flex-end; margin: 4px 8px; padding: 4px 12px; font: inherit; color: inherit; background: none; border: 1px solid var(--muted); border-radius: 6px; cursor: pointer; }
+  .pdf-view:fullscreen button { display: none; } /* Esc leaves */
   .pop .desc.said { font-style: italic; border-left: 3px solid #64748b; padding-left: 7px; }
   /* address / plot / earlier permits */
   .pop .det { margin: 6px 0 8px; padding: 6px 8px; background: var(--bg2); border-radius: 6px; font-size: 12.5px; display: grid; gap: 3px; }
@@ -411,6 +410,11 @@
   .pop .lt.meta svg { width: 13px; height: 13px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
   .pop .det.addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* the address, Street View on its right */
   .pop .det.addr .chip { flex: none; background: var(--bg); }
+  .pop .det.doc { justify-content: flex-start; } /* a study's document: the same box */
+  .pop .det.doc > svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pop .det.doc > div { flex: 1; min-width: 0; }
+  .pop .det.doc a { font-weight: 600; }
+  .pop .det.doc .s { color: var(--muted); font-size: 11.5px; }
   .pop .det summary { cursor: pointer; }
   .pop .det ul { margin: 4px 0 0; padding-left: 16px; }
   .pop .det li { margin-bottom: 4px; color: var(--text2); }
@@ -444,11 +448,17 @@
   .pop .overlap summary { cursor: pointer; color: var(--muted); display: flex; align-items: center; gap: 6px; min-height: 24px; list-style: none; }
   .pop .overlap summary::-webkit-details-marker { display: none; }
   .pop .overlap summary::before { content: "\25B8"; font-size: 11px; width: 10px; }
-  .pop .overlap[open] summary::before { content: "\25BE"; }
+  .pop .overlap[open] > summary::before, .pop .overlap .out[open] > summary::before { content: "\25BE"; }
   .pop .overlap ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
   .pop .overlap li { display: grid; grid-template-columns: 10px 1fr auto; gap: 0 6px; align-items: baseline; cursor: pointer; padding: 2px 4px; border-radius: 4px; }
   .pop .overlap li:hover { background: var(--hover); }
   .pop .overlap li.off { opacity: .6; } /* hidden by the filters: still listed */
+  .pop .overlap li.sep, .pop .overlap li.more { display: block; cursor: default; color: var(--muted); font-size: 11.5px; }
+  .pop .overlap li.sep { font-weight: 600; border-bottom: 1px solid var(--line); border-radius: 0; }
+  .pop .overlap li.sep:not(:first-child) { margin-top: 6px; }
+  .pop .overlap li.sep:hover, .pop .overlap li.more:hover, .pop .overlap li.fold:hover { background: none; }
+  .pop .overlap li.fold { display: block; padding: 0; cursor: default; } /* Outside View: folded */
+  .pop .overlap .out > summary { font-weight: 600; font-size: 11.5px; padding: 0 4px; border-bottom: 1px solid var(--line); }
   .pop .overlap .sw { width: 10px; height: 10px; border-radius: 2px; }
   .pop .overlap .d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pop .overlap .s { grid-column: 2 / 4; color: var(--muted); font-size: 11.5px; }
@@ -2417,6 +2427,8 @@ const CAN_SHARE = typeof navigator.share === "function";
 // the layer's own facts and text; where it is placed (whereLine, a pin) and where the data comes
 // from (srcLine, a link), both last, both looking the same in every layer.
 const ICON_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const ICON_DOC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
+const ICON_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const ICON_SRC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 const whereLine = (html) => `<div class="lt meta where">${ICON_PIN}<span>${html}</span></div>`;
 // An item moved to its parish's Junta de Freguesia (lib/juntas.js): its layer's own "Placed …" line gives way to this one.
@@ -2425,9 +2437,8 @@ const juntaWhere = (p, html) => p?.local === "corrigido" ? html.replace(/<div cl
   + whereLine(`<span class="badge" style="background:#64748b">Parish</span> The parish is the only place it names: placed at the <b>${esc(p.sede_junta)}</b> (${esc(p.morada_junta || "")}), with a double dotted ring.`);
 const srcLine = (html) => `<div class="lt meta src">${ICON_SRC}<span>${html}</span></div>`;
 // Studies and projects: the study's document (PDF) on the city's server (scripts/estudos-pdf.js).
-// Opened from disk (the private repository), the copy in cache/estudos-pdf/ is shown in the popup (with
-// Hide and Full screen buttons); the popup's HTML is made only when it opens and the frame is lazy, so a PDF
-// loads only once its popup is open and the frame in view. The published site has only the link.
+// Opened from disk (the private repository), a button opens the copy in cache/estudos-pdf/ full screen;
+// the PDF loads only then. The published site has only the link.
 const PDF_LOCAL = window.PMOU_LOCAL && !window.PMOU_AS_PUBLISHED;
 // Where a study with no area is placed (lib/estudos.js).
 const STUDY_WHERE = { processo: (p) => `at the study with the same process number${p.estudo_ligado ? ` (document n.º ${esc(p.estudo_ligado)})` : ""}, or the PMOU item it names`,
@@ -2441,9 +2452,9 @@ const studyWhere = (layerName, p) => layerName !== "Estud_proj" || !p?.sem_area 
   : !STUDY_WHERE[p.local] ? whereLine(`<span class="badge" style="background:#64748b">Not on the map</span> Not on the city's map, and its PDF names no street or place that could be found${p.texto_ocr ? " (its text read from the scanned sheet)" : ""}: open the PDF to see where it is. Its number on the city's server is ${esc(p.id)}.`)
   : whereLine(`<span class="badge" style="background:#64748b">No area</span> Not on the city's map: placed ${STUDY_WHERE[p.local](p)}${p.texto_ocr && p.local !== "mao" ? " (its text read from the scanned sheet)" : ""}. Its number on the city's server is ${esc(p.id)}.`);
 const studyPdf = (layerName, p) => (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "") ? studyWhere(layerName, p) : "") + (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "")
-  ? `<div class="lt"><b>Document:</b> <a href="${esc(p.pdf)}" target="_blank" rel="noopener">the ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"} (PDF${p.pdf_paginas ? `, ${p.pdf_paginas} page${p.pdf_paginas > 1 ? "s" : ""}` : ""}${p.pdf_mb ? `, ${p.pdf_mb} MB` : ""})</a>${PDF_LOCAL && Number.isInteger(p.id)
-    ? `<div class="acts pdf-acts"><button type="button" class="chip pdf-show" title="Hide or show the PDF (the copy on this computer)">Hide</button><button type="button" class="chip pdf-full" title="Show the PDF full screen (Esc to leave)">Full screen</button></div>
-      <div class="pdf-view"><iframe src="../cache/estudos-pdf/${p.id}.pdf#view=FitH" loading="lazy" allowfullscreen title="The ${p.tipo_de_trabalho === "Projeto" ? "project" : "study"}'s PDF"></iframe></div>` : ""}</div>` : "");
+  ? `<div class="det addr doc">${ICON_DOC}<div><a href="${esc(p.pdf)}" target="_blank" rel="noopener" title="Open the document where it is published">${p.tipo_de_trabalho === "Projeto" ? "Project" : "Study"} document</a>
+    <div class="s">${["PDF", p.pdf_paginas && `${p.pdf_paginas} page${p.pdf_paginas > 1 ? "s" : ""}`, p.pdf_mb && `${p.pdf_mb} MB`].filter(Boolean).join(" · ")}</div></div>${PDF_LOCAL && Number.isInteger(p.id)
+    ? `<button type="button" class="chip pdf-full" data-id="${p.id}" title="Open the PDF full screen, from the copy on this computer (Esc to leave)">${ICON_FULL}Full screen</button>` : ""}</div>` : "");
 // The source of the layers whose popup says none of its own.
 const LAYER_SOURCE = (n) => PMOU_LAYERS.includes(n) || n === "Estud_proj" ? `On the city's map of urban operations (PMOU): <a href="${esc(D.source)}" target="_blank" rel="noopener">websig.cm-porto.pt</a>`
   : isRestriction(n) ? 'On the city\'s traffic platform: <a href="https://transito.cm-porto.pt/" target="_blank" rel="noopener">transito.cm-porto.pt</a>'
@@ -2813,11 +2824,15 @@ function nearbyItems(layerName, id) {
 function nearbyHtml(layerName, id) {
   const items = nearbyItems(layerName, id);
   if (!items.length) return "";
-  const li = items.slice(0, NEAR_MAX).map((n) => `<li${n.hidden ? ' class="off"' : ""} ${n.cons !== undefined ? `data-cons="${n.cons}"` : `data-layer="${esc(n.layer)}" data-id="${esc(n.id)}"`}>
+  const row = (n) => `<li${n.hidden ? ' class="off"' : ""} ${n.cons !== undefined ? `data-cons="${n.cons}"` : `data-layer="${esc(n.layer)}" data-id="${esc(n.id)}"`}>
     <span class="sw" style="background:${n.color}"></span><span><b>${esc(n.title)}</b> · ${esc(n.what)}</span>
-    <span class="d"></span>${n.sub || n.hidden ? `<span class="s">${[n.sub && esc(n.sub), n.hidden && "hidden by the filters"].filter(Boolean).join(" · ")}</span>` : ""}</li>`).join("");
-  const more = items.length > NEAR_MAX ? `<li class="s">and ${items.length - NEAR_MAX} more</li>` : "";
-  return `<details class="overlap"><summary>Overlapping: ${items.length}</summary><ul>${li}${more}</ul></details>`;
+    <span class="d"></span>${n.sub ? `<span class="s">${esc(n.sub)}</span>` : ""}</li>`;
+  // Two parts: what the filters show, then, folded, what they hide; up to NEAR_MAX rows in each.
+  const shown = items.filter((n) => !n.hidden), hidden = items.filter((n) => n.hidden);
+  const rows = (list) => list.slice(0, NEAR_MAX).map(row).join("") + (list.length > NEAR_MAX ? `<li class="more">and ${list.length - NEAR_MAX} more</li>` : "");
+  return `<details class="overlap"><summary>Overlapping: ${items.length}</summary><ul>${
+    shown.length ? `<li class="sep" title="Shown with the current filters">In View: ${shown.length}</li>${rows(shown)}` : ""}${
+    hidden.length ? `<li class="fold"><details class="out"><summary title="Hidden by the current filters">Outside View: ${hidden.length}</summary><ul>${rows(hidden)}</ul></details></li>` : ""}</ul></details>`;
 }
 // The open popup goes into the address bar; the Copy button copies its link.
 // On mobile an item's details are not shown as a popup over the marker but in a
@@ -3068,14 +3083,23 @@ document.addEventListener("click", async (ev) => {
   b.classList.toggle("done", ok);
   setTimeout(() => { label.textContent = "Copy"; b.classList.remove("done"); }, 1800);
 });
-// A study's PDF (local copy, studyPdf): Hide / Show toggles it; Full screen shows it on the whole screen.
+// A study's PDF (local copy, studyPdf), full screen: its frame is made on the click and dropped on leaving.
+// Outside the popup, so a popup drawn again does not close it. Where the browser refuses full screen it
+// covers the page instead, with a Close button.
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest(".pop .pdf-show, .pop .pdf-full");
+  const b = ev.target.closest(".pop .pdf-full");
   if (!b) return;
-  const acts = b.closest(".pdf-acts"), box = acts.nextElementSibling, show = acts.querySelector(".pdf-show");
-  if (b === show) box.hidden = !box.hidden;
-  else { box.hidden = false; box.requestFullscreen?.().catch(() => {}); }
-  show.textContent = box.hidden ? "Show" : "Hide";
+  const box = document.createElement("div");
+  box.className = "pdf-view";
+  box.innerHTML = `<button type="button">Close</button><iframe src="../cache/estudos-pdf/${b.dataset.id}.pdf#view=Fit" allowfullscreen title="The study's PDF"></iframe>`;
+  const onKey = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } }; // the popup stays
+  const close = () => { box.remove(); window.removeEventListener("keydown", onKey, true); };
+  window.addEventListener("keydown", onKey, true);
+  box.querySelector("button").addEventListener("click", close);
+  box.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) close(); });
+  document.body.append(box);
+  box.querySelector("button").focus();
+  box.requestFullscreen?.().catch(() => {});
 });
 // Enter on a timeline row is a click.
 document.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target.matches?.(".pop .tl li[data-layer]")) ev.target.click(); });
