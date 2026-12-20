@@ -424,9 +424,30 @@
   .pop .det.addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* the address, Street View on its right */
   .pop .det.addr .chip { flex: none; background: var(--bg); }
   .pop .det.doc { justify-content: flex-start; } /* a study's document, a source's link: the same box */
-  .pop .det.doc > svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pop .det.doc > svg, .pop .place > svg { box-sizing: border-box; width: 30px; height: 30px; padding: 6px; flex: none; border-radius: 7px; background: color-mix(in srgb, var(--accent) 14%, transparent); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pop .det.doc { position: relative; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; transition: border-color .12s, background .12s; }
+  .pop .det.doc:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg2)); }
+  .pop .det.doc a { color: var(--text); text-decoration: none; }
+  .pop .det.doc:hover a { color: var(--accent); }
+  .pop .det.doc a::after { content: ""; position: absolute; inset: 0; border-radius: 8px; } /* the whole box opens the link */
+  .pop .det.doc a:focus-visible { outline: none; }
+  .pop .det.doc a:focus-visible::after { outline: 2px solid var(--accent); }
+  .pop .det.doc .chip { position: relative; z-index: 1; } /* Full screen: above the link */
+  /* where it is: the address, Street View on its right, and how it was placed */
+  .pop .place { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; margin: 8px 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); }
+  .pop .place .a { font-size: 13px; font-weight: 600; color: var(--text); }
+  .pop .place .a span { font-weight: 400; color: var(--muted); }
+  .pop .place .chip { background: var(--bg); }
+  .pop .place .s { grid-column: 2 / 4; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+  .pop .place .s b { color: var(--text2); font-weight: 600; }
+  .pop .place .s .badge { margin-right: 2px; padding: 0 6px; border: 1px solid var(--line); background: var(--bg) !important; color: var(--text2); font-size: 9.5px; }
+  .pop .lt > .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; line-height: 1.3; }
+  /* removed by the last update: said first, in the red of its ring */
+  .pop .gone-note { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 1px dashed color-mix(in srgb, var(--removed) 70%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--removed) 12%, transparent); color: var(--text2); font-size: 12px; }
+  .pop .gone-note b { color: var(--text); }
+  .pop .gone-note svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--removed); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pop .det.doc > div { flex: 1; min-width: 0; }
-  .pop .det.doc a { font-weight: 600; }
+  .pop .det.doc a { font-weight: 600; font-size: 13px; }
   .pop .det.doc .s { color: var(--muted); font-size: 11.5px; }
   .pop .det summary { cursor: pointer; }
   .pop .det ul { margin: 4px 0 0; padding-left: 16px; }
@@ -2324,13 +2345,14 @@ function addressOf(layerName, p, x) {
 }
 // Street View in the box, for an address with a door: at the door, looking at it (x.sv), else at
 // the item's spot (its href set when the popup opens, afterPopupContent).
-function addressBox(layerName, p, x) {
+function addressBox(layerName, p, x, notes = []) {
   const a = addressOf(layerName, p, x);
-  if (!a) return "";
+  if (!a && !notes.length) return "";
   const sv = !hasDoor(p, x) ? "" : x?.sv
     ? `<a class="chip sv-door" href="${esc(svUrl(...x.sv))}" target="_blank" rel="noopener" title="Google Street View at the door, looking at it">${ICON_SV}Street View</a>`
     : `<a class="chip sv" target="_blank" rel="noopener" title="Google Street View at this spot" hidden>${ICON_SV}Street View</a>`;
-  return `<div class="det addr"><div><b>Address</b> ${esc(a[0])}${a[1] ? ` · ${esc(a[1])}` : ""}</div>${sv}</div>`;
+  const said = notes.map((n) => `<div class="s">${n}</div>`).join("");
+  return `<div class="place">${ICON_PIN}${a ? `<div class="a" title="Address">${esc(a[0])}${a[1] ? ` <span>· ${esc(a[1])}</span>` : ""}</div>${sv}${said}` : said}</div>`;
 }
 function detailsHtml(x) {
   if (!x) return "";
@@ -2785,10 +2807,13 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   const key = itemKey(layerName, id), url = shareUrl(key);
   const acts = `<div class="acts"><button type="button" class="chip share" data-url="${esc(url)}" title="Copy the link to this item">${ICON_COPY}<span>Copy</span></button>${CAN_SHARE ? `<button type="button" class="chip webshare" data-url="${esc(url)}" data-title="${esc(labelOf(p, id))}" title="Share this item with another app">${ICON_SHARE}Share</button>` : ""}</div>`;
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
+  // How it was placed (the whereLines, wherever the layer says them) goes in the address's box.
+  const notes = [];
+  const body = `${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}`.replace(/<div class="lt meta where">[\s\S]*?<\/svg><span>([\s\S]*?)<\/span><\/div>/g, (_, n) => { notes.push(n); return ""; });
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${lastLine(layerName, id)}${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
-    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine(p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${extra}${lastLine(layerName, id)}${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x, notes)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
+    ${body}${p?.sem_area ? srcLine(p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -4359,7 +4384,7 @@ function drawLastGone() {
     }).eachLayer((l) => {
       l.view = { focus: [it.layer, it.id, it] }; // for the Back button
       l.bindTooltip(`Removed: ${esc(it.label)}`, { sticky: true });
-      l.bindPopup(() => popupHtml(it.layer, it.id, it.properties, '<div class="lt"><span class="badge removed">removed</span> by the last update: no longer on the map</div>', it.x), { maxWidth: 360 });
+      l.bindPopup(() => popupHtml(it.layer, it.id, it.properties, `<div class="gone-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span><b>Removed</b> in the last update (${esc(fmtDate(LAST.time.slice(0, 10)))})</span></div>`, it.x), { maxWidth: 360 });
       lastGone.addLayer(l);
     });
   }
@@ -4586,7 +4611,7 @@ function glyphMeaning(layerName, p, title) {
   return `Pictogram: ${title}`;
 }
 function markerSym(layerName, id, p) {
-  const f = byKey.get(`${layerName}:${id}`)?.f;
+  const f = byKey.get(`${layerName}:${id}`)?.f || LAST?.removed.find((r) => r.layer === layerName && String(r.id) === String(id)); // or taken off by the last update
   if (f?.geometry?.type !== "Point" || !p) return "";
   const ic = markerFor({ name: layerName }, f, [0, 0]).options?.icon?.options;
   if (!ic?.html) return "";
