@@ -419,7 +419,7 @@
   .pop .lt.meta svg { width: 13px; height: 13px; flex: none; margin-top: 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
   .pop .det.addr { display: flex; align-items: center; justify-content: space-between; gap: 8px; } /* the address, Street View on its right */
   .pop .det.addr .chip { flex: none; background: var(--bg); }
-  .pop .det.doc { justify-content: flex-start; } /* a study's document: the same box */
+  .pop .det.doc { justify-content: flex-start; } /* a study's document, a source's link: the same box */
   .pop .det.doc > svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .pop .det.doc > div { flex: 1; min-width: 0; }
   .pop .det.doc a { font-weight: 600; }
@@ -2067,7 +2067,7 @@ for (const dv of DEVS) {
       ${p.approx ? `<div class="lt">The address isn't disclosed. Placed${p.street ? ` on <b>${esc(p.street)}</b>,` : ""} the street nearest the area it gives: it may be on another street nearby.</div>` : ""}
       ${p.agency ? `<div class="lt">Marketed by ${esc(p.agency)}</div>` : ""}
       ${seenLine ? `<div class="lt">${esc(seenLine)}</div>` : ""}
-      ${p.url ? `<div class="lt"><a href="${esc(p.url)}" target="_blank" rel="noopener">View listing &#8599;</a></div>` : ""}</div>`, { maxWidth: 320 });
+      ${p.url ? srcLine(`<a href="${esc(p.url)}" target="_blank" rel="noopener">View listing</a>`) : ""}</div>`, { maxWidth: 320 });
     const age = !p.baseline && p.first_seen ? ageOf({ first_seen: p.first_seen }) : null;
     dv.items.push({ m, ll, p, age, kind: p.approx ? "approx" : "exact", search: norm(`new development ${Object.values(p).join(" ")}`), parish: null });
   }
@@ -2299,7 +2299,7 @@ function baseOnWork(b, head = "On BASE") {
   const when = [b.data_anuncio && `tender ${esc(fmtDate(b.data_anuncio))}`, b.data_contrato && `signed ${esc(fmtDate(b.data_contrato))}`].filter(Boolean).join(" · ");
   return `<div class="det"><div><b>${head}</b> <span class="badge" style="background:${baseColor(b)}">${esc(tr(b.situacao || ""))}</span> ${esc(b.nome || "")}</div>
     ${money ? `<div>${money}</div>` : ""}${b["Adjudicatário"] ? `<div>Contractor <b>${esc(b["Adjudicatário"])}</b></div>` : ""}${when ? `<div>${when}</div>` : ""}
-    <div>On base.gov.pt: ${[link(b.url_anuncio, "tender"), link(b.url_contrato, "contract")].filter(Boolean).join(" · ")}</div></div>`;
+    </div>${srcLine(`On base.gov.pt: ${[link(b.url_anuncio, "tender"), link(b.url_contrato, "contract")].filter(Boolean).join(" · ")}`)}`;
 }
 // Address, plot area and earlier permits (feature.x, from lib/enrich.js).
 const fmtNum = (v) => v === null || v === undefined || v === "" ? null : Number(v).toLocaleString("en-GB");
@@ -2452,7 +2452,7 @@ const ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" 
 const CAN_SHARE = typeof navigator.share === "function";
 // Every popup, in the same order: header and chips; Badges; Overlapping; Address; how long it has been active;
 // the layer's own facts and text; where it is placed (whereLine, a pin) and where the data comes
-// from (srcLine, a link), both last, both looking the same in every layer.
+// from (srcLine, a box per link), both last, both looking the same in every layer.
 const ICON_PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const ICON_DOC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
 const ICON_FULL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
@@ -2462,7 +2462,23 @@ const whereLine = (html) => `<div class="lt meta where">${ICON_PIN}<span>${html}
 const juntaWhere = (p, html) => p?.local === "corrigido" ? html.replace(/<div class="lt meta where">[\s\S]*?<\/span><\/div>/g, "") + whereLine("Position corrected by hand.") // data/place-fixes.json
   : !p?.sede_junta ? html : html.replace(/<div class="lt meta where">[\s\S]*?<\/span><\/div>/g, "")
   + whereLine(`<span class="badge" style="background:#64748b">Parish</span> The parish is the only place it names: placed at the <b>${esc(p.sede_junta)}</b> (${esc(p.morada_junta || "")}), with a double dotted ring.`);
-const srcLine = (html) => `<div class="lt meta src">${ICON_SRC}<span>${html}</span></div>`;
+// The source, written as a sentence ("On porto.pt: <a…>read the news</a> · a note"): each link in a box like the
+// studies' documents, its text as the title and, under it, the site and (first box) the note. No link: a plain line.
+const srcLine = (html) => {
+  const links = [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
+  if (!links.length) return `<div class="lt meta src">${ICON_SRC}<span>${html}</span></div>`;
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const from = /^(?:On|In|From) (?:the )?([^<]*?)(?:: |'s <a )/.exec(html)?.[1];
+  const last = links[links.length - 1];
+  const note = html.slice(last.index + last[0].length).replace(/^[\s·]+/, "").replace(/^\(([^()]*)\)/, "$1");
+  return links.map(([a, href, text], i) => {
+    const pdf = / \(PDF\)$|^PDF$/.test(text) || /\.pdf$/i.test(href);
+    let title = cap(text.replace(/ \(PDF\)$/, "")), site = from ? (/^[\w-]+(\.[\w-]+)+$/.test(from) ? from : cap(from)) : href.split("/")[2].replace(/^www\./, "");
+    if (from && /^[\w-]+(\.[\w-]+)+$/.test(text)) [title, site] = [site, text]; // the link's text is only an address
+    return `<div class="det addr doc">${pdf ? ICON_DOC : ICON_SRC}<div>${a.replace(/>[\s\S]*<\/a>$/, () => `>${title}</a>`)}
+    <div class="s">${[pdf && title !== "PDF" && "PDF", site, i === 0 && note].filter(Boolean).join(" · ")}</div></div></div>`;
+  }).join("");
+};
 // Studies and projects: the study's document (PDF) on the city's server (scripts/estudos-pdf.js).
 // Opened from disk (the private repository), a button opens the copy in cache/estudos-pdf/ full screen;
 // the PDF loads only then. The published site has only the link.
@@ -2768,7 +2784,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
     ${lastLine(layerName, id)}${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
-    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine(p.fonte_plano ? `The project's plan, shared in <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">a SkyscraperCity post</a>; not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine(p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
 // ---------- overlapping items ----------
@@ -4295,17 +4311,21 @@ function drawDoorBuildings(shown) {
   }
 }
 
-// Last Changes: what the last update took off the map, dashed at its last known place (the filters apply).
+// Last Changes: what the last update took off the map, at its last known place (the filters apply): in its own
+// colour, with a red dashed border (white or yellow dashes elsewhere mean estimated or traced).
 const lastGone = L.layerGroup().addTo(map);
+map.createPane("lastGone").style.zIndex = 450; // above the areas, below the markers
+const goneRenderer = L.svg({ pane: "lastGone" });
 function drawLastGone() {
   lastGone.clearLayers();
   if (!state.lastOnly) return;
   for (const it of LAST.removed) {
     if (!it.geometry || !matchProps(it.layer, it.properties)) continue;
-    const c = featColor(it.layer, it.properties || {});
+    const on = { pane: "lastGone", renderer: goneRenderer }, c = featColor(it.layer, it.properties || {});
     L.geoJSON(it.geometry, {
-      style: { color: c, weight: 3, opacity: 1, dashArray: "5 5", fillColor: c, fillOpacity: 0.08 },
-      pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 8, color: c, weight: 2, dashArray: "3 3", fillColor: c, fillOpacity: 0.15 }),
+      ...on,
+      style: { color: "#ff2d2d", weight: 2.5, opacity: 1, dashArray: "6 4", lineCap: "butt", fillColor: c, fillOpacity: 0.75 },
+      pointToLayer: (_, ll) => L.circleMarker(ll, { ...on, radius: 9 }),
     }).eachLayer((l) => {
       l.view = { focus: [it.layer, it.id, it] }; // for the Back button
       l.bindTooltip(`Removed: ${esc(it.label)}`, { sticky: true });
@@ -4643,7 +4663,7 @@ let recentBefore = true;
   else {
     const n = { added: 0, modified: 0 };
     for (const c of Object.values(LAST.items)) n[c.kind]++;
-    row.title = `Only what the last update (${fmtDate(LAST.time.slice(0, 10))}) changed${LAST.since ? ` since the one before (${fmtDate(LAST.since.slice(0, 10))})` : ""}: ${n.added} new, ${n.modified} changed and ${LAST.removed.length} removed (dashed). Turns Recent Only off.`;
+    row.title = `Only what the last update (${fmtDate(LAST.time.slice(0, 10))}) changed${LAST.since ? ` since the one before (${fmtDate(LAST.since.slice(0, 10))})` : ""}: ${n.added} new, ${n.modified} changed and ${LAST.removed.length} removed (red dashed border). Turns Recent Only off.`;
     box.checked = state.lastOnly;
     box.addEventListener("change", () => {
       state.lastOnly = box.checked;
@@ -4915,7 +4935,7 @@ minBtn.addEventListener("click", () => setSideMin(!document.body.classList.conta
 }
 const total = D.layers.reduce((n, l) => n + l.count, 0);
 const fetchedAt = D.layers.map((l) => l.fetched).filter(Boolean).sort().pop();
-$("#meta").innerHTML = `${total.toLocaleString()} items · data fetched ${fetchedAt ? `<span class="data-age${ageClass(daysSince(fetchedAt))}" title="${esc(fmtDate(localDay(fetchedAt)))}">${daysSince(fetchedAt) <= 0 ? "Today" : daysSince(fetchedAt) === 1 ? "Yesterday" : esc(fmtDate(localDay(fetchedAt)))}</span>` : "?"} · <a href="privacy.html" id="aboutLink">About &amp; privacy</a>`;
+$("#meta").innerHTML = `${total.toLocaleString()} items · fetched ${fetchedAt ? `<span class="data-age${ageClass(daysSince(fetchedAt))}" title="${esc(fmtDate(localDay(fetchedAt)))}">${daysSince(fetchedAt) <= 0 ? "Today" : daysSince(fetchedAt) === 1 ? "Yesterday" : esc(fmtDate(localDay(fetchedAt)))}</span>` : "?"} · <a href="privacy.html" id="aboutLink">About &amp; privacy</a>`;
 // Local / Published (opened from disk only): the choice is kept and the page loaded again in that view.
 if (window.PMOU_LOCAL) {
   const sw = $("#viewSw");
