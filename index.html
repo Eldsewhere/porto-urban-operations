@@ -701,7 +701,7 @@ const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followu
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
   "pdf", "pdf_paginas", "pdf_mb", "pdf_titulo", "pdf_local", "pdf_mais", "pdf_zip", // studies and projects: the document's link in the popup (studyPdf)
-  "estado_oru", "operacao", "projeto_oru", "entidade_oru", "area_oru", "locais_oru", "acao", "fotos", "data_mapa", // Porto Vivo's rehabilitation operations: said at the top of the popup
+  "estado_oru", "operacao", "projeto_oru", "entidade_oru", "area_oru", "locais_oru", "acao", "fotos", "data_mapa", "planta_oru", "relatorio_oru", "discussao_oru", "a_mao", // Porto Vivo's rehabilitation operations: said at the top of the popup
   "sem_area", "fonte_plano", "plano_oficial", "estudo_ligado", "texto_ocr", "nota_local", "nota_area", "so_limite", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
   "url_edital", "url_boletim", "titulo", "local", "pmou", "prazo_aprox", "assunto", "excerto", "publico", "fonte", // Boletim Municipal: said at the top of the popup
@@ -775,7 +775,7 @@ const PORTOVIVO_PAGE = "https://portovivosru.pt/arrendamento-acessivel";
 // (GO Porto's ones); undated, so Recent Only leaves them alone; they start unticked.
 const ORU = "oru";
 const ORU_PAGE = "https://oru.portovivosru.pt/";
-const ORU_STATUS = { "Em curso": "#16a34a", "Por iniciar": "#2563eb", "Concluída": "#64748b" };
+const ORU_STATUS = { "Em curso": "#16a34a", "Por iniciar": "#2563eb", "Concluída": "#64748b", "Proposta": "#d97706" }; // Proposta: the city's own, Bonfim and Foz Velha, not approved yet
 const LEILOES = "leiloes"; // property auctions: court-ordered sales (e-leiloes.pt) and the city's hastas públicas (cm-porto.pt)
 // Património Cultural (heritage): classified buildings and sites.
 // Reference layers: they start unticked and "Recent only" leaves them alone.
@@ -1405,7 +1405,7 @@ const VALUE_EN = {
   "UOPG": "Planning and management unit (UOPG)", "UNID_EXEC": "Execution unit",
   "EMP_MUNIC": "Municipal company", "Empresa Municipal": "Municipal company",
   // GO Porto
-  "Em curso": "In progress", "Em concurso": "Tendering", "A iniciar": "Starting soon", "Por iniciar": "Not started", "Concluída": "Finished", "Contratado": "Contract signed", "Concurso lançado": "Tender published",
+  "Em curso": "In progress", "Em concurso": "Tendering", "A iniciar": "Starting soon", "Por iniciar": "Not started", "Proposta": "Proposed", "Concluída": "Finished", "Contratado": "Contract signed", "Concurso lançado": "Tender published",
   "Mobilidade": "Mobility", "Educação": "Education", "Cultura": "Culture", "Desporto": "Sport",
   "Espaço Público": "Public space", "Saúde": "Health", "Obras de Arte": "Bridges and structures",
   "Ambiente": "Environment", "Proteção Civil": "Civil protection",
@@ -2787,8 +2787,8 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   const or = layerName === ORU && p ? `
     <div class="lt"><span class="badge" style="background:${featColor(ORU, p)}">${esc(tr(p.estado_oru || ""))}</span> ${esc(p.operacao || "")} · action ${esc(p.acao || "")}</div>
     <div class="det">${p.entidade_oru ? `<div><b>By</b> ${esc(p.entidade_oru)}</div>` : ""}${p.projeto_oru ? `<div><b>Project</b> ${esc(p.projeto_oru)}</div>` : ""}${p.area_oru ? `<div><b>Area</b> ${m2(p.area_oru)}</div>` : ""}</div>
-    ${whereLine(`${p.locais_oru ? `One of the <b>${esc(p.locais_oru)}</b> places this action is drawn at. ` : ""}Drawn as on Porto Vivo's map, which is indicative.`)}
-    ${srcLine(`On oru.portovivosru.pt: ${link(p.url, "its map, with the description")}${(p.fotos || []).map((u, i, a) => ` · ${link(u, a.length > 1 ? `photo ${i + 1}` : "photo")}`).join("")} · ${p.data_mapa ? `status as of ${esc(fmtDate(p.data_mapa))}, when the map was last changed` : "no date given"}`)}` : "";
+    ${whereLine(`${p.locais_oru ? `One of the <b>${esc(p.locais_oru)}</b> places this action is drawn at. ` : ""}${!p.planta_oru ? "Drawn as on Porto Vivo's map, which is indicative." : p.a_mao ? "Traced by hand from the city's action plan, a picture, so it is approximate." : "Drawn as on the city's action plan, which is indicative."}`)}
+    ${p.planta_oru ? srcLine(`On the city's Portal do Munícipe: ${link(p.url, "the operation's page")} · ${link(p.planta_oru, "action plan (PDF)")} · ${link(p.relatorio_oru, "report, with the description (PDF)")} · a proposal of ${esc(fmtMonth(p.data_mapa))}, in public discussion from ${esc(fmtDate(p.discussao_oru[0]))} to ${esc(fmtDate(p.discussao_oru[1]))}`) : srcLine(`On oru.portovivosru.pt: ${link(p.url, "its map, with the description")}${(p.fotos || []).map((u, i, a) => ` · ${link(u, a.length > 1 ? `photo ${i + 1}` : "photo")}`).join("")} · ${p.data_mapa ? `status as of ${esc(fmtDate(p.data_mapa))}, when the map was last changed` : "no date given"}`)}` : "";
   // Land given to the city: status, area and purpose, the works, the decisions there, where, the source.
   const ce = layerName === CEDENCIAS && p ? `
     <div class="lt"><span class="badge" style="background:${CED_STATE_COLOR[p.estado_cedencia] || "#94a3b8"}">${esc(tr(p.estado_cedencia || ""))}</span>
@@ -3291,7 +3291,7 @@ function styleFor(layer, f) {
   if (layer.name === PATRI) { const big = heritageBig(f); return { color: c, weight: 2, opacity: 1, fillColor: c, fillOpacity: big ? 0.06 : 0.35, ...(!big && { className: "her-fill" }), ...(f.properties?.grau === "Em vias de classificação" && { dashArray: "5 4", fillOpacity: big ? 0.04 : 0.2 }) }; }
   if (layer.name === "Estud_proj") return { color: c === STUDY_COLOR ? "#fde047" : c, weight: hot ? 2.5 : 1.5, opacity: 1, fillColor: c, fillOpacity: hot ? 0.6 : 0.4, ...(f.properties?.local === "area" && { weight: hot ? 3 : 2, dashArray: "7 5" }) }; // dashed: traced from its PDF
   // Rehabilitation operations: dashed while not started; the lines (streets, paths) bolder.
-  if (layer.name === ORU) return { color: c, weight: /Line/.test(f.geometry?.type) ? 4 : 1.5, opacity: 0.9, fillColor: c, fillOpacity: 0.15, ...(f.properties?.estado_oru === "Por iniciar" && { dashArray: /Line/.test(f.geometry?.type) ? "8 7" : "5 4" }) };
+  if (layer.name === ORU) return { color: c, weight: /Line/.test(f.geometry?.type) ? 4 : 1.5, opacity: 0.9, fillColor: c, fillOpacity: 0.15, ...(/^(Por iniciar|Proposta)$/.test(f.properties?.estado_oru) && { dashArray: /Line/.test(f.geometry?.type) ? "8 7" : "5 4" }) };
   return { color: c, weight: hot ? 2.5 : 1, opacity: hot ? 1 : 0.8, fillColor: c, fillOpacity: hot ? 0.45 : 0.15 };
 }
 
@@ -3662,7 +3662,7 @@ const MAIN_FACETS = [
   [PARTICIPA, "estado", ["Aberta", "Em análise", "Encerrada"]],
   [PATRI, "grau", ["Monumento nacional", "Interesse público", "Interesse municipal", "Em vias de classificação"]],
   [LEILOES, "origem", ["Venda judicial", "Câmara do Porto"]],
-  [ORU, "estado_oru", ["Em curso", "Por iniciar", "Concluída"]],
+  [ORU, "estado_oru", ["Em curso", "Por iniciar", "Proposta", "Concluída"]],
   [TRADICAO, "estado_loja", ["Em atividade", "Encerrado"]],
   [MUSEUS, "tema_museu", ["Arte", "Casas-museu", "História", "Arte sacra", "Ciência e técnica", "Experiências", "Outros"]],
 ].map(([layer, field, order]) => ({ layer, order, fc: FACETS.find((fc) => fc.field === field && fc.layers.includes(layer)) })).filter((m) => m.fc);
@@ -4696,7 +4696,7 @@ function symbolKey(layerName, id, p) {
     else if (/\best\b/.test(cls)) rows.push(["", "Dashed ring: the position is estimated"]);
   }
   // An outline's fill: strong when its date is in the Recent period, nearly transparent when older (styleFor).
-  else if (layerName === ORU) { if (p.estado_oru === "Por iniciar") rows.push(["", "Dashed outline: not started"]); }
+  else if (layerName === ORU) { if (p.estado_oru === "Por iniciar") rows.push(["", "Dashed outline: not started"]); else if (p.estado_oru === "Proposta") rows.push(["", "Dashed outline: proposed, not approved yet"]); }
   else if (!isRestriction(layerName) && layerName !== PATRI && f.geometry) {
     const hot = recentStyle(f), c = featColor(layerName, p);
     rows.push([`<span class="sw" style="display:inline-block;background:${c}${hot ? "" : ";opacity:.35"}"></span>`,
