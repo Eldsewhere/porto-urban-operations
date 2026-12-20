@@ -2615,10 +2615,10 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${isMention(p) ? "" : `<p class="desc">${esc(p.titulo || "")}</p>`}
     ${whereLine(isMention(p) ? (p.local === "porta" ? `Placed at the door number the minutes give, on <b>${esc(p.rua)}</b>.`
       : p.local === "bairro" ? `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the minutes name (outline from OpenStreetMap): what is said is about the bairro, not this spot.`
-      : `<span class="badge" style="background:#64748b">Street only</span> Placed on <b>${esc(p.rua)}</b>, the street the minutes name: what is said may be about any part of it.`)
+      : `<span class="badge" style="background:#64748b">Street only</span> Placed on <b>${esc(p.rua)}</b>.`)
       : p.local === "processo" ? `Placed at its process's planning item (${own ? `<a href="${esc(shareUrl(itemKey(own[0], own[1])))}">${esc(p.processo || "open it")}</a>` : esc(p.processo || "")}).`
       : p.local === "porta" ? `Placed at the door number the text gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the text names: the site may be anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, an area the text names (from OpenStreetMap).`
       : "The text names no street or known place: not on the map.")}
     ${p.fonte === "cm-porto.pt" ? `${srcLine(`On cm-porto.pt: ${link(p.url_edital, "notice")} · not in the Boletim Municipal yet`)}`
@@ -2631,7 +2631,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${per(p)}
     ${whereLine(p.local === "processo" ? `Placed at its process's planning item (${own ? `<a href="${esc(shareUrl(itemKey(own[0], own[1])))}">${esc(p.processo || "open it")}</a>` : esc(p.processo || "")}).`
       : p.local === "porta" ? `Placed at the address the act gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the act names: the site may be anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, an area the act names (from OpenStreetMap).`
       : p.local === "bairro" ? `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the act names.`
       : "The act names no street or known place, or covers the whole city: not on the map.")}
@@ -2658,7 +2658,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
       : p.data_fim ? `On <b>${esc(fmtDate(p.data_inicio))}</b>` : `From <b>${esc(fmtDate(p.data_inicio))}</b>`) : esc(p.quando || "")}${p.vigencia === "Terminada" ? " · over, or no longer listed by STCP" : ""}</div>
     ${p.resumo ? `<p class="desc">${esc(p.resumo)}</p>` : ""}
     ${p.percursos ? `<details><summary>The detour, line by line</summary>${JSON.parse(p.percursos).map((x) => `<div class="lt"><b>${esc(x.line)}</b></div><p class="desc" style="white-space:pre-line">${esc(x.text)}</p>`).join("")}</details>` : ""}
-    ${whereLine(p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the notice names: the change may be anywhere along it.`
+    ${whereLine(p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the notice names (from OpenStreetMap).`
       : "The notice names no street or known place: not on the map.")}
     ${srcLine(`On stcp.pt: ${[link(p.url, "notice"), link(p.url_aviso, "PDF"), link(p.url_mapa, "map")].filter(Boolean).join(" · ")}`)}` : "";
@@ -2671,7 +2671,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.texto ? (p.texto.length > 600 ? `<p class="desc" style="white-space:pre-line">${esc(p.texto.slice(0, p.texto.lastIndexOf("\n", 600) > 200 ? p.texto.lastIndexOf("\n", 600) : 600))}</p><details><summary>The whole notice</summary><p class="desc" style="white-space:pre-line">${esc(p.texto.slice(p.texto.lastIndexOf("\n", 600) > 200 ? p.texto.lastIndexOf("\n", 600) : 600))}</p></details>`
       : `<p class="desc" style="white-space:pre-line">${esc(p.texto)}</p>`) : ""}
     ${whereLine(p.local === "cruzamento" ? `Placed where <b>${esc(p.rua).replace(" / ", "</b> and <b>")}</b> meet, the streets the zone is named after.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the zone names: the works may be anywhere along it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the zone names (from OpenStreetMap).`
       : "The zone names no street or known place: not on the map.")}
     ${srcLine(`On metrodoporto.pt: ${link(p.url, "the works zone")}`)}` : "";
@@ -2680,7 +2680,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     <div class="lt"><span class="badge" style="background:${layerColor(layerName)}">${esc(p.categoria || "")}</span> ${esc(fmtDate(p.data_noticia))}</div>
     ${p.resumo ? `<p class="desc">${esc(p.resumo)}</p>` : ""}
     ${whereLine(p.local === "porta" ? `Placed at the address the news gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the news names most: it may be about anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the news names (from OpenStreetMap).`
       : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the news names.`)}
     ${srcLine(`On ${esc(jfSite(p))}: ${link(p.url, "the news item")} · people's names are replaced by [name]`)}` : "";
@@ -2690,7 +2690,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.assunto ? `<p class="desc"><b>Item:</b> ${esc(p.assunto)}</p>` : ""}
     ${p.excerto ? `<p class="desc said" style="white-space:pre-line">${esc(p.excerto)}</p>` : ""}
     ${whereLine(p.local === "porta" ? `Placed at the door number the text gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the text names: it may be about anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the text names (from OpenStreetMap).`
       : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the text names.`)}
     ${srcLine(`On ${esc(jfSite(p))}: ${link(p.url, esc(p.documento || "the document"))}${p.ocr ? " · a scanned document, read by OCR: words may be misread" : ""} · people's names are replaced by [name]`)}` : "";
@@ -2741,7 +2741,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.destino ? `<div class="lt"><b>Use:</b> ${esc(p.destino)}</div>` : ""}
     ${whereLine(p.local === "fonte" ? "Position as given by e-leiloes.pt."
       : p.local === "porta" ? `Placed at the door number the notice gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the notice gives: the property may be anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, the place the notice names.`)}
     ${srcLine(p.origem === "Venda judicial"
       ? `On e-leiloes.pt: ${link(p.url, "the sale, its photos and documents")} · a court-ordered sale (enforcement, insolvency or inventory); the owners' names are left out`
@@ -2785,7 +2785,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p.obra ? `<p class="desc">${esc(p.obra)}</p>` : ""}
     ${(p.decisoes || []).map(([m, k, d]) => `<div class="lt"><b>${esc(fmtMonth(m))}</b> · ${esc(k)}: ${esc(d)}</div>`).join("")}
     ${whereLine(p.local === "porta" ? `Placed at the door number the decision gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the decision gives.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar || "")}</b>, the place the decision names.`)}
     ${srcLine(p.via_cedencia && p.via_cedencia !== "Licenciamento" ? `From the Boletim Municipal: ${link(p.url_edital, "the notice")}` : `From the planning department's decisions: ${link(PARECERES_PAGE, "monthly summaries on cm-porto.pt")}`)}` : "";
   // Heritage: grade, the act (linked) and its date, the agency's page.
@@ -2797,7 +2797,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   const pu = layerName === PUBLICO && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(PUBLICO)}">${esc(tr(p.tipo_artigo || ""))}</span> ${esc(fmtDate(p.data_artigo))}</div>
     ${whereLine(p.local === "porta" ? `Placed at the door number the article gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the article names most: it may be about anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the article names (from OpenStreetMap).`
       : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the article names.`)}
     ${srcLine(`On publico.pt: ${link(p.url, "read the article")} · only the headline is shown here`)}` : "";
@@ -2805,7 +2805,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   const po = layerName === PORTOPT && p ? `
     <div class="lt"><span class="badge" style="background:${layerColor(PORTOPT)}">${esc(tr(p.tema_portopt || ""))}</span> ${esc(fmtDate(p.data_portopt))}</div>
     ${whereLine(p.local === "porta" ? `Placed at the door number the news gives, on <b>${esc(p.rua)}</b>.`
-      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>, the street the news names most: it may be about anywhere on it.`
+      : p.local === "rua" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed on <b>${esc(p.rua)}</b>.`
       : p.local === "lugar" ? `<span class="badge" style="background:#64748b">Location estimated</span> Placed at <b>${esc(p.lugar)}</b>, a place the news names (from OpenStreetMap).`
       : `<span class="badge" style="background:#64748b">Bairro</span> Placed somewhere inside <b>${esc(p.lugar)}</b>, the bairro the news names.`)}
     ${srcLine(`On porto.pt: ${link(p.url, "read the news")} · only the headline is shown here`)}` : "";
