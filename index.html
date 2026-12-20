@@ -949,9 +949,17 @@ const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ?
 // What a study's PDF draws (the Current & Future filter; data/estudos-limite.json).
 const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
-// Where a study's PDF is (the Source filter): the city's server (munigeo), another PDF on an official site (the city's portal, APA...), a public consultation on Participa, or the forum some projects' plans were shared on.
-const STUDY_SOURCES = ["PMOU Munigeo", "Other PDFs", "Participa", "SkyscraperCity", "No PDF"];
-const studySource = (p) => STUDY_SOURCES[p.plano_oficial ? (p.plano_oficial.url.startsWith("https://participa.pt/") ? 2 : 1) : p.fonte_plano ? 3 : p.pdf ? (String(p.pdf).includes("munigeo.cm-porto.pt") ? 0 : 1) : 4];
+// Where a study's PDF is (the Source filter), named after its site: the page that has it (plano_oficial),
+// else the PDF's own; plans shared on a forum are SkyscraperCity's. A site not named here shows its address.
+const STUDY_SITES = { "munigeo.cm-porto.pt": "PMOU Munigeo", "portaldomunicipe.cm-porto.pt": "Portal do Munícipe & PCGT", "pcgt.dgterritorio.gov.pt": "Portal do Munícipe & PCGT", "participa.pt": "Participa" };
+const STUDY_SOURCES = [...new Set(Object.values(STUDY_SITES)), "SkyscraperCity", "No PDF"];
+const studySource = (p) => {
+  if (p.fonte_plano && !p.plano_oficial) return "SkyscraperCity";
+  const url = p.plano_oficial?.url || p.pdf;
+  if (!url) return "No PDF";
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  return STUDY_SITES[host] || host;
+};
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
 const useSvg = (v) => badgeSvg(USE_PATHS[v]);
@@ -3573,7 +3581,7 @@ const FACETS = [
     tip: "Whether the PDF draws the proposed buildings, streets or gardens, or only marks the area",
     icon: (v) => DRAWING_ORDER.includes(v) ? `<span class="sw" style="box-sizing:border-box;border:2px solid ${STUDY_COLOR};background:${v === DRAWING_ORDER[0] ? STUDY_COLOR : "transparent"}"></span>` : "" },
   { field: "fonte_estudo", title: "Source", layers: ["Estud_proj"], order: STUDY_SOURCES, value: studySource, has: () => true,
-    tip: "Where the PDF is: on the city's server (munigeo), on another official site, in a public consultation on Participa, or shared on the SkyscraperCity forum" },
+    tip: "Where the PDF is: the city's server (munigeo), the Portal do Munícipe, the national register of land-use plans (PCGT), a public consultation on Participa, or the SkyscraperCity forum" },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
