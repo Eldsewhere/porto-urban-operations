@@ -91,6 +91,13 @@
   h1 { font-size: 15px; margin: 0 0 2px; }
   #meta { color: var(--muted); font-size: 12px; }
   #meta a { color: inherit; }
+  /* the date the data was fetched: same ages as the sections' dots */
+  #meta .data-age { color: #22c55e; }
+  #meta .data-age.aging { color: #eab308; }
+  #meta .data-age.stale { color: #ef4444; }
+  :root[data-theme="light"] #meta .data-age { color: #15803d; }
+  :root[data-theme="light"] #meta .data-age.aging { color: #a16207; }
+  :root[data-theme="light"] #meta .data-age.stale { color: #b91c1c; }
   .sect a { color: inherit; text-decoration: none; }
   .sect a:hover { color: var(--accent); text-decoration: underline; }
   #filters { padding: 10px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
@@ -114,10 +121,12 @@
   .toggles .layer-toggle { color: var(--text); }
   /* Recent Only: one bar, the checkbox on the left and its period on the right (dimmed when off) */
   .tg-row { display: flex; align-items: center; gap: 8px; padding: 3px 3px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); transition: border-color .12s, background .12s; }
-  .tg-row:has(#recentOnly:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg2)); }
-  .tg-row .layer-toggle { flex: 1; padding: 3px 0; }
-  .tg-row .days { display: flex; align-items: center; gap: 6px; padding-left: 10px; border-left: 1px solid var(--line); font-size: 12px; transition: opacity .12s; }
+  .tg-row:has(#recentOnly:checked, #lastOnly:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg2)); }
+  .tg-row .layer-toggle { flex: none; padding: 3px 0; }
+  .tg-row .days { display: flex; align-items: center; gap: 6px; font-size: 12px; transition: opacity .12s; }
   .tg-row:not(:has(#recentOnly:checked)) .days { opacity: .45; }
+  .tg-row { flex-wrap: wrap; }
+  .tg-row .last { margin-left: auto; padding: 3px 8px 3px 10px; border-left: 1px solid var(--line); white-space: nowrap; }
   #filters .toggles select { width: auto; padding: 2px 6px; border-radius: 5px; }
   /* the view options: one pill each, tinted when on */
   .tg-opts { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -136,7 +145,7 @@
   .sect-sub { margin: 14px 0 0; padding: 6px 0 2px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--text2); }
   .sect .sect-all { flex: none; margin: 0; width: 13px; height: 13px; cursor: pointer; }
   /* fold a section to its heading (remembered in the browser) */
-  .sect .fold { flex: none; width: 14px; margin: 0 -4px 0 -2px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: transform .12s; }
+  .sect .fold { flex: none; width: 14px; margin: 0 0 0 -2px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; transition: transform .12s; }
   .sect .fold:hover { color: var(--accent); }
   .sect-group.folded .fold { transform: rotate(-90deg); }
   .sect-group.folded > :not(.sect) { display: none !important; }
@@ -515,7 +524,8 @@
     <div class="toggles">
       <div class="tg-row">
         <label class="layer-toggle" title="Items whose own date (entry, decision, permit…) is in the last days you pick, or that first appeared in our data in that time"><input type="checkbox" id="recentOnly" checked> <b>Recent Only</b></label>
-        <span class="days">last <select id="recentDays"></select> days</span>
+        <span class="days"><select id="recentDays" aria-label="Recent Only: number of days"></select> days</span>
+        <label class="layer-toggle last"><input type="checkbox" id="lastOnly"> <b>Last Changes</b></label>
       </div>
       <div class="tg-opts">
         <label class="layer-toggle pill" title="Each marker's age in days, above it (zoomed in)"><input type="checkbox" id="badges"> Show Days</label>
@@ -611,7 +621,7 @@ if (!D) {
 const LATER_WAIT = (() => {
   if (!D.stage1Days) return false;
   const q = new URLSearchParams(location.search), r = q.get("recent");
-  return q.has("item") || r === "off" || (r && /^\d+$/.test(r) && +r > D.stage1Days);
+  return q.has("item") || r === "off" || r === "last" || (r && /^\d+$/.test(r) && +r > D.stage1Days);
 })();
 let laterReady = !D.stage1Days;
 const mergeLater = (later) => { for (const [n, list] of Object.entries(later?.features || {})) D.features[n] = (D.features[n] || []).concat(list); };
@@ -643,7 +653,7 @@ const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followu
   "morada", "rua", "lugar", "codigo_postal", // every layer: in the popup's Address box (addressBox)
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
-  "pdf", "pdf_paginas", "pdf_mb", // studies and projects: the document's link in the popup (studyPdf)
+  "pdf", "pdf_paginas", "pdf_mb", "pdf_titulo", "pdf_local", "pdf_mais", // studies and projects: the document's link in the popup (studyPdf)
   "sem_area", "fonte_plano", "estudo_ligado", "texto_ocr", "nota_local", "so_limite", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
   "url_edital", "url_boletim", "titulo", "local", "pmou", "prazo_aprox", "assunto", "excerto", "publico", "fonte", // Boletim Municipal: said at the top of the popup
@@ -886,6 +896,9 @@ const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ?
 // What a study's PDF draws (the Current & Future filter; data/estudos-limite.json).
 const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
+// Where a study's PDF is (the Source filter): the city's server, or the forum some projects' plans were shared on.
+const STUDY_SOURCES = ["City's documents", "SkyscraperCity", "No PDF"];
+const studySource = (p) => STUDY_SOURCES[p.fonte_plano ? 1 : p.pdf ? 0 : 2];
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
 const useSvg = (v) => badgeSvg(USE_PATHS[v]);
@@ -1574,6 +1587,14 @@ const waitLine = (layerName, p, x) => {
 };
 
 // The day the item first appeared in our downloads (only for those added since the watch began).
+// With Last Changes on: what the last update changed in the item.
+const lastLine = (layerName, id) => {
+  const c = state.lastOnly && lastOf(layerName, id);
+  if (!c) return "";
+  const rows = Object.entries(c.changes || {}).map(([k, [a, b]]) => `<div>${esc(fieldName(k))}: ${esc(fmtVal(trv(k, a)))} → <b>${esc(fmtVal(trv(k, b)))}</b></div>`);
+  if (c.moved) rows.push("<div>Its place or outline on the map</div>");
+  return `<div class="det"><div><b>${c.kind === "added" ? "New" : "Changed"} in the last update</b> (${esc(fmtDate(LAST.time.slice(0, 10)))})</div>${rows.join("")}</div>`;
+};
 const seenLine = (layerName, id) => {
   const s = byKey.get(`${layerName}:${id}`)?.f.s;
   return s ? `<div class="lt">New in our data on ${esc(fmtDate(s))}</div>` : "";
@@ -1591,7 +1612,10 @@ const SHOW_TABS = false; // Changes / Recent / All lists under the filters; hidd
 document.body.classList.toggle("no-tabs", !SHOW_TABS);
 // Upcoming checkboxes at start: auctions' "Open or upcoming" starts unticked (open auctions then follow Recent Only).
 const UPCOMING_AT_START = { transito: true, stcp: true, metro: true, leiloes: false };
-const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 30, recentOnly: true, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
+// The last update that changed something (lib/site.js): what Last Changes shows. items: "layer:id" -> added or modified.
+const LAST = D.last ?? null;
+const lastOf = (name, id) => LAST?.items[`${name}:${id}`];
+const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 30, recentOnly: true, lastOnly: false, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
 const DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 // Layers that start unticked when the page opens with "Recent Only" on (like the OpenStreetMap
 // ones): their items are mostly undated. Toggling "Recent Only" afterwards leaves them as they are.
@@ -1620,6 +1644,7 @@ function boxIn(group, value, start) {
 {
   const r = URL_IN.get("recent");
   if (r === "off") state.recentOnly = false;
+  else if (r === "last" && LAST) { state.lastOnly = true; state.recentOnly = false; }
   else if (r && /^\d+$/.test(r) && +r > 0) {
     state.days = Math.min(+r, 3650);
     if (!DAY_CHOICES.includes(state.days)) DAY_CHOICES.push(state.days), DAY_CHOICES.sort((a, b) => a - b);
@@ -1628,7 +1653,8 @@ function boxIn(group, value, start) {
   for (const k of (URL_IN.get("upcoming") || "").split(",")) if (k in state.upcoming) state.upcoming[k] = true;
   state.solo = URL_IN.get("solo") || null; // checked against the sections once they are drawn
 }
-if (state.recentOnly) for (const n of OFF_WHEN_RECENT) state.on.delete(n);
+const someDates = () => state.recentOnly || state.lastOnly; // not every date
+if (someDates()) for (const n of OFF_WHEN_RECENT) state.on.delete(n);
 // Layers that always start unticked, unless the page opens on one of their items: the Alojamento Local
 // licences (about 10,000).
 const OFF_AT_START = [ALOJ];
@@ -1640,7 +1666,7 @@ const itemKey = (layer, id) => `${layer}-${id}`;
 function urlParams(item = openItem) {
   const q = new URLSearchParams();
   if (state.freg) q.set("parish", state.freg);
-  q.set("recent", state.recentOnly ? String(state.days) : "off");
+  q.set("recent", state.lastOnly ? "last" : state.recentOnly ? String(state.days) : "off");
   // Only the boxes changed from how they start: unticked ones (noupcoming), ticked ones (upcoming).
   const noUp = Object.keys(state.upcoming).filter((k) => !state.upcoming[k] && UPCOMING_AT_START[k]);
   if (noUp.length) q.set("noupcoming", noUp.join(","));
@@ -1673,7 +1699,7 @@ function changedBoxes(item) {
     return true;
   };
   add("layer", D.layers.map(({ name: n }) => [n, state.on.has(n),
-    !(state.recentOnly && OFF_WHEN_RECENT.includes(n)) && !(OFF_AT_START.includes(n) && !(ownItem && openedOn([n])))]));
+    !(someDates() && OFF_WHEN_RECENT.includes(n)) && !(OFF_AT_START.includes(n) && !(ownItem && openedOn([n])))]));
   for (const field of new Set(FACETS.map((fc) => fc.field))) {
     const fcs = FACETS.filter((fc) => fc.field === field);
     const boxes = (opened) => {
@@ -1685,7 +1711,7 @@ function changedBoxes(item) {
     if (opened && boxes(true).every(([, now, start]) => now === start)) continue; // as the item's own link starts them
     if (!add(field, boxes(false)) && opened) add(field, boxes(true));
   }
-  add("lines", Object.entries(constructionLayers).map(([k, c]) => [k, map.hasLayer(c.layer), isOsm(c) && !state.recentOnly]));
+  add("lines", Object.entries(constructionLayers).map(([k, c]) => [k, map.hasLayer(c.layer), isOsm(c) && !someDates()]));
   add("stage", CONS_STAGES.map(([v]) => [v, !consStageOff.has(v), v !== "planned"]));
   add("homes", DEVS.flatMap((dv) => IDL_ALL.map((k) => [`${dv.key}-${k}`, !dv.off.has(k), !dv.startOff])));
   add("view", [["days", state.badges, false], ["hide-badges", state.hideBadges, false]]);
@@ -1917,7 +1943,7 @@ if (window.PMOU_CONSTRUCTION) {
       onEachFeature: (f, l) => l.bindTooltip(tipFor(f.properties, label) + `<br><i>${RECENT_NOTE_OSM}</i>`, { sticky: true }),
     }).addTo(g);
     // Off at start when "Recent Only" is on (OpenStreetMap has no dates to filter by).
-    if (boxIn("lines", kind, !state.recentOnly)) g.addTo(map);
+    if (boxIn("lines", kind, !someDates())) g.addTo(map);
     for (const f of feats) {
       CONS_ITEMS.push({ f, kind, label, get color() { return color(); } });
       // Text the search box matches: what the hover label says, plus the raw tags.
@@ -2049,7 +2075,7 @@ for (const dv of DEVS) {
 }
 function filterDevelopments() {
   for (const dv of DEVS) {
-    const key = JSON.stringify([state.q, state.freg, state.recentOnly, state.days, [...dv.off].sort(), nearKey(), state.solo]);
+    const key = JSON.stringify([state.q, state.freg, state.recentOnly, state.lastOnly, state.days, [...dv.off].sort(), nearKey(), state.solo]);
     if (key === dv.fkey) continue;
     dv.fkey = key;
     dv.layer.clearLayers();
@@ -2061,6 +2087,7 @@ function filterDevelopments() {
       if (!nearLatLng(it.ll)) continue;
       // "Recent Only": only those first seen in the period (not in the baseline download).
       if (state.recentOnly && (it.p.baseline || !it.p.first_seen || it.p.first_seen < cutoff())) continue;
+      if (state.lastOnly && (it.p.baseline || !(it.p.first_seen >= LAST.time.slice(0, 10)))) continue;
       n[it.kind]++; // counted even when its checkbox is unticked: what ticking it would show
       if (dv.off.has(it.kind)) continue;
       dv.layer.addLayer(it.m);
@@ -2451,10 +2478,19 @@ const studyWhere = (layerName, p) => layerName !== "Estud_proj" || !p?.sem_area 
   : p.local === "area" ? whereLine(`<span class="badge" style="background:#64748b">Traced area</span> Not on the city's map: its area (dashed) is traced from the drawing in its PDF, so it is approximate.${p.fonte_plano ? "" : ` Its number on the city's server is ${esc(p.id)}.`}`)
   : !STUDY_WHERE[p.local] ? whereLine(`<span class="badge" style="background:#64748b">Not on the map</span> Not on the city's map, and its PDF names no street or place that could be found${p.texto_ocr ? " (its text read from the scanned sheet)" : ""}: open the PDF to see where it is. Its number on the city's server is ${esc(p.id)}.`)
   : whereLine(`<span class="badge" style="background:#64748b">No area</span> Not on the city's map: placed ${STUDY_WHERE[p.local](p)}${p.texto_ocr && p.local !== "mao" ? " (its text read from the scanned sheet)" : ""}. Its number on the city's server is ${esc(p.id)}.`);
-const studyPdf = (layerName, p) => (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "") ? studyWhere(layerName, p) : "") + (layerName === "Estud_proj" && /^https:\/\//.test(p?.pdf || "")
-  ? `<div class="det addr doc">${ICON_DOC}<div><a href="${esc(p.pdf)}" target="_blank" rel="noopener" title="Open the document where it is published">${p.tipo_de_trabalho === "Projeto" ? "Project" : "Study"} document</a>
-    <div class="s">${["PDF", p.pdf_paginas && `${p.pdf_paginas} page${p.pdf_paginas > 1 ? "s" : ""}`, p.pdf_mb && `${p.pdf_mb} MB`].filter(Boolean).join(" · ")}</div></div>${PDF_LOCAL && Number.isInteger(p.id)
-    ? `<button type="button" class="chip pdf-full" data-id="${p.id}" title="Open the PDF full screen, from the copy on this computer (Esc to leave)">${ICON_FULL}Full screen</button>` : ""}</div>` : "");
+// The forum's server only lets its files be downloaded, so their link says so; on this computer Full screen opens the copy kept here.
+const studyPdf = (layerName, p) => {
+  if (layerName !== "Estud_proj" || !/^https:\/\//.test(p?.pdf || "")) return "";
+  const local = Number.isInteger(p.id) ? `estudos-pdf/${p.id}` : p.pdf_local ? `estudos-pdf-extra/${p.pdf_local}` : null;
+  const docs = [{ titulo: p.pdf_titulo, pdf: p.pdf, paginas: p.pdf_paginas, mb: p.pdf_mb, local },
+    ...(p.pdf_mais || []).map((d) => ({ ...d, local: `estudos-pdf-extra/${d.local}` }))];
+  return studyWhere(layerName, p) + docs.map((d) => {
+    const name = d.titulo || `${p.tipo_de_trabalho === "Projeto" ? "Project" : "Study"} document`;
+    return `<div class="det addr doc">${ICON_DOC}<div><a href="${esc(d.pdf)}" target="_blank" rel="noopener" title="${p.fonte_plano ? "Download the document from SkyscraperCity" : "Open the document where it is published"}">${p.fonte_plano ? "Download: " : ""}${esc(name)}</a>
+    <div class="s">${["PDF", d.paginas && `${d.paginas} page${d.paginas > 1 ? "s" : ""}`, d.mb && `${d.mb} MB`, p.fonte_plano && "SkyscraperCity"].filter(Boolean).join(" · ")}</div></div>${PDF_LOCAL && d.local
+      ? `<button type="button" class="chip pdf-full" data-file="${esc(d.local)}" title="Open the PDF full screen, from the copy on this computer (Esc to leave)">${ICON_FULL}Full screen</button>` : ""}</div>`;
+  }).join("");
+};
 // The source of the layers whose popup says none of its own.
 const LAYER_SOURCE = (n) => PMOU_LAYERS.includes(n) || n === "Estud_proj" ? `On the city's map of urban operations (PMOU): <a href="${esc(D.source)}" target="_blank" rel="noopener">websig.cm-porto.pt</a>`
   : isRestriction(n) ? 'On the city\'s traffic platform: <a href="https://transito.cm-porto.pt/" target="_blank" rel="noopener">transito.cm-porto.pt</a>'
@@ -2731,7 +2767,7 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
+    ${lastLine(layerName, id)}${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
     ${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}${extra}${p?.sem_area ? srcLine(p.fonte_plano ? `The project's plan, shared in <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">a SkyscraperCity post</a>; not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
 }
 
@@ -3091,7 +3127,7 @@ document.addEventListener("click", (ev) => {
   if (!b) return;
   const box = document.createElement("div");
   box.className = "pdf-view";
-  box.innerHTML = `<button type="button">Close</button><iframe src="../cache/estudos-pdf/${b.dataset.id}.pdf#view=Fit" allowfullscreen title="The study's PDF"></iframe>`;
+  box.innerHTML = `<button type="button">Close</button><iframe src="../cache/${b.dataset.file}.pdf#view=Fit" allowfullscreen title="The study's PDF"></iframe>`;
   const onKey = (e) => { if (e.key === "Escape") { e.stopImmediatePropagation(); close(); } }; // the popup stays
   const close = () => { box.remove(); window.removeEventListener("keydown", onKey, true); };
   window.addEventListener("keydown", onKey, true);
@@ -3138,6 +3174,7 @@ const upcomingItem = (name, f) => name === LEILOES ? leilaoOpen(f.properties || 
 const recentStyle = (f) => { const c = cutoff(); return f.d?.[0] >= c || f.s >= c; };
 // Whether the date filters let an item through.
 const datePasses = (name, f) => {
+  if (state.lastOnly) return !!lastOf(name, f.id);
   if (HERITAGE.includes(name) || name === TRADICAO || name === MUSEUS) return true;
   if (upcomingItem(name, f) && (state.upcoming[upcomingKey(name)] || name !== LEILOES)) return state.upcoming[upcomingKey(name)];
   return !state.recentOnly || recentStyle(f);
@@ -3436,6 +3473,8 @@ const FACETS = [
   { field: "desenho_estudo", title: "Current & Future", layers: ["Estud_proj"], order: DRAWING_ORDER, value: studyDrawing, has: () => true,
     tip: "Whether the PDF draws the proposed buildings, streets or gardens, or only marks the area",
     icon: (v) => DRAWING_ORDER.includes(v) ? `<span class="sw" style="box-sizing:border-box;border:2px solid ${STUDY_COLOR};background:${v === DRAWING_ORDER[0] ? STUDY_COLOR : "transparent"}"></span>` : "" },
+  { field: "fonte_estudo", title: "Source", layers: ["Estud_proj"], order: STUDY_SOURCES, value: studySource, has: () => true,
+    tip: "Where the PDF is: among the city's documents, or shared on the SkyscraperCity forum" },
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
@@ -3640,13 +3679,15 @@ const facetHtml = (fc) => {
 const localDay = (t) => new Date(t).toLocaleDateString("sv-SE");
 // Calendar days since a source's data was fetched (the viewer's local days).
 const daysSince = (t) => Math.round((Date.parse(localDay(Date.now())) - Date.parse(localDay(t))) / 864e5);
+// Its age as a class: none (green) up to yesterday, yellow from 2 days, red from 7.
+const ageClass = (n) => (n >= 7 ? " stale" : n >= 2 ? " aging" : "");
 const freshDot = (fetched) => {
   if (!fetched) return "";
   const n = daysSince(fetched);
   const d = new Date(fetched);
   const at = `${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`;
   const tip = `Last updated ${at} (${n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`})`;
-  return `<span class="fresh${n >= 7 ? " stale" : n >= 2 ? " aging" : ""}" tabindex="0" role="img" data-tip="${esc(tip)}" aria-label="${esc(tip)}"></span>`;
+  return `<span class="fresh${ageClass(n)}" tabindex="0" role="img" data-tip="${esc(tip)}" aria-label="${esc(tip)}"></span>`;
 };
 // Each section is wrapped in a .sect-group; the checkbox in its heading switches all of
 // the section's layer toggles (not its sub-filters) on or off. Its "Only" button shows that
@@ -3885,7 +3926,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho", "desenho_estudo", "limite_estudo", "ano_estudo"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho", "desenho_estudo", "limite_estudo", "fonte_estudo", "ano_estudo"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
@@ -4254,6 +4295,25 @@ function drawDoorBuildings(shown) {
   }
 }
 
+// Last Changes: what the last update took off the map, dashed at its last known place (the filters apply).
+const lastGone = L.layerGroup().addTo(map);
+function drawLastGone() {
+  lastGone.clearLayers();
+  if (!state.lastOnly) return;
+  for (const it of LAST.removed) {
+    if (!it.geometry || !matchProps(it.layer, it.properties)) continue;
+    const c = featColor(it.layer, it.properties || {});
+    L.geoJSON(it.geometry, {
+      style: { color: c, weight: 3, opacity: 1, dashArray: "5 5", fillColor: c, fillOpacity: 0.08 },
+      pointToLayer: (_, ll) => L.circleMarker(ll, { radius: 8, color: c, weight: 2, dashArray: "3 3", fillColor: c, fillOpacity: 0.15 }),
+    }).eachLayer((l) => {
+      l.view = { focus: [it.layer, it.id, it] }; // for the Back button
+      l.bindTooltip(`Removed: ${esc(it.label)}`, { sticky: true });
+      l.bindPopup(() => popupHtml(it.layer, it.id, it.properties, '<div class="lt"><span class="badge removed">removed</span> by the last update: no longer on the map</div>', it.x), { maxWidth: 360 });
+      lastGone.addLayer(l);
+    });
+  }
+}
 function applyFilters() {
   const shown = [];
   for (const g of Object.values(groups)) g.clearLayers();
@@ -4262,6 +4322,7 @@ function applyFilters() {
     if (matches(e)) shown.push(e);
   }
   clusterize(shown); // adds them to the map
+  drawLastGone();
   drawCedAreas(shown);
   drawDoorBuildings(shown);
   const perLayer = updateFacetCounts();
@@ -4574,8 +4635,27 @@ async function withBusy(msg, fn) {
     if (!--busyRuns) el.remove();
   }
 }
+// Last Changes and Recent Only: one at a time. Unticking Last Changes puts Recent Only back as it was.
+let recentBefore = true;
+{
+  const box = $("#lastOnly"), row = box.closest("label");
+  if (!LAST) row.remove();
+  else {
+    const n = { added: 0, modified: 0 };
+    for (const c of Object.values(LAST.items)) n[c.kind]++;
+    row.title = `Only what the last update (${fmtDate(LAST.time.slice(0, 10))}) changed${LAST.since ? ` since the one before (${fmtDate(LAST.since.slice(0, 10))})` : ""}: ${n.added} new, ${n.modified} changed and ${LAST.removed.length} removed (dashed). Turns Recent Only off.`;
+    box.checked = state.lastOnly;
+    box.addEventListener("change", () => {
+      state.lastOnly = box.checked;
+      if (box.checked) recentBefore = state.recentOnly;
+      state.recentOnly = $("#recentOnly").checked = !box.checked && recentBefore;
+      someDates() ? applyFilters() : withBusy("Showing all items…", applyFilters);
+    });
+  }
+}
 $("#recentOnly").addEventListener("change", (ev) => {
   state.recentOnly = ev.target.checked;
+  if (state.lastOnly) state.lastOnly = $("#lastOnly").checked = false;
   state.recentOnly ? applyFilters() : withBusy("Showing all items…", applyFilters);
 });
 $("#recentDays").addEventListener("change", (ev) => {
@@ -4835,7 +4915,7 @@ minBtn.addEventListener("click", () => setSideMin(!document.body.classList.conta
 }
 const total = D.layers.reduce((n, l) => n + l.count, 0);
 const fetchedAt = D.layers.map((l) => l.fetched).filter(Boolean).sort().pop();
-$("#meta").innerHTML = `${total.toLocaleString()} items · data fetched ${esc(fetchedAt ? fmtDate(localDay(fetchedAt)) : "?")} · <a href="privacy.html" id="aboutLink">About &amp; privacy</a>`;
+$("#meta").innerHTML = `${total.toLocaleString()} items · data fetched ${fetchedAt ? `<span class="data-age${ageClass(daysSince(fetchedAt))}" title="${esc(fmtDate(localDay(fetchedAt)))}">${daysSince(fetchedAt) <= 0 ? "Today" : daysSince(fetchedAt) === 1 ? "Yesterday" : esc(fmtDate(localDay(fetchedAt)))}</span>` : "?"} · <a href="privacy.html" id="aboutLink">About &amp; privacy</a>`;
 // Local / Published (opened from disk only): the choice is kept and the page loaded again in that view.
 if (window.PMOU_LOCAL) {
   const sw = $("#viewSw");
