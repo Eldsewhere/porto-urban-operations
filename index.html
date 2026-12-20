@@ -772,7 +772,7 @@ const CEDENCIAS = "cedencias"; // land given to the city as a condition of build
 const PORTOVIVO = "portovivo"; // Porto Vivo, SRU's homes for affordable rent, from its draws (portovivosru.pt)
 const PORTOVIVO_PAGE = "https://portovivosru.pt/arrendamento-acessivel";
 // Porto Vivo, SRU's rehabilitation operations (ORU): the located actions of its maps, in their status's colour
-// (GO Porto's ones); undated, so Recent Only leaves them alone; the finished ones start unticked.
+// (GO Porto's ones); undated, so Recent Only leaves them alone; they start unticked.
 const ORU = "oru";
 const ORU_PAGE = "https://oru.portovivosru.pt/";
 const ORU_STATUS = { "Em curso": "#16a34a", "Por iniciar": "#2563eb", "Concluída": "#64748b" };
@@ -3689,14 +3689,13 @@ const facetValues = (fc) => {
 // Values that start unticked, unless the page opens on an item of that layer (a shared link):
 // - planning department decisions (about 13,000 items, all months old): every kind of request;
 // - heritage, the classified buildings: every grade; the historic shops (Porto de Tradição): open and closed; the museums: every theme;
-// - Porto Vivo's rehabilitation operations: the finished actions;
+// - Porto Vivo's rehabilitation operations: every status;
 // - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked;
 // - the studies whose PDF only outlines the area (the Current & Future filter).
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
 const startsOff = (fc, v, opened = openedOn(fc.layers)) => !opened && ((fc === PAR_DECISION_FACET)
-  || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS) && m.fc === fc)
-  || (fc.field === "estado_oru" && v === "Concluída")
+  || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS || m.layer === ORU) && m.fc === fc)
   || (fc.field === "desenho_estudo" && v === DRAWING_ORDER[1])
   || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
 // Each filter's values; those new since the last call (the older items) get the start rules.
