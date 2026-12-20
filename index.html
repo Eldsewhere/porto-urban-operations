@@ -950,7 +950,7 @@ const studyOutline = (p) => OUTLINE_ORDER[!p.sem_area ? 0 : p.local === "area" ?
 const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
 // Where a study's PDF is (the Source filter): the city's server (munigeo), another PDF on an official site (the city's portal, APA...), a public consultation on Participa, or the forum some projects' plans were shared on.
-const STUDY_SOURCES = ["munigeo", "Other PDFs", "Participa", "SkyscraperCity", "No PDF"];
+const STUDY_SOURCES = ["PMOU Munigeo", "Other PDFs", "Participa", "SkyscraperCity", "No PDF"];
 const studySource = (p) => STUDY_SOURCES[p.plano_oficial ? (p.plano_oficial.url.startsWith("https://participa.pt/") ? 2 : 1) : p.fonte_plano ? 3 : p.pdf ? (String(p.pdf).includes("munigeo.cm-porto.pt") ? 0 : 1) : 4];
 const badgeSvg = (d) => d ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` : "";
 // The use type's badge on the map: its pictogram (as in the Use type filter), else the letter code (BADGE_FIELD, BADGE_SET).
@@ -1716,7 +1716,8 @@ if (someDates()) for (const n of OFF_WHEN_RECENT) state.on.delete(n);
 // licences (about 10,000).
 const OFF_AT_START = [ALOJ];
 for (const n of OFF_AT_START) if (!(URL_IN.get("item") || "").startsWith(`${n}-`)) state.on.delete(n);
-for (const l of D.layers) boxIn("layer", l.name, state.on.has(l.name)) ? state.on.add(l.name) : state.on.delete(l.name);
+// The studies have no layer row (their sources are the checkboxes), so an address cannot switch their layer off.
+for (const l of D.layers) l.name === "Estud_proj" || boxIn("layer", l.name, state.on.has(l.name)) ? state.on.add(l.name) : state.on.delete(l.name);
 // The classified buildings start unticked, by their grades (below, with the filters).
 let openItem = null; // "<layer>-<id>" of the open popup
 const itemKey = (layer, id) => `${layer}-${id}`;
@@ -3665,6 +3666,7 @@ const MAIN_FACETS = [
   [ORU, "estado_oru", ["Em curso", "Por iniciar", "Proposta", "Concluída"]],
   [TRADICAO, "estado_loja", ["Em atividade", "Encerrado"]],
   [MUSEUS, "tema_museu", ["Arte", "Casas-museu", "História", "Arte sacra", "Ciência e técnica", "Experiências", "Outros"]],
+  ["Estud_proj", "fonte_estudo", STUDY_SOURCES],
 ].map(([layer, field, order]) => ({ layer, order, fc: FACETS.find((fc) => fc.field === field && fc.layers.includes(layer)) })).filter((m) => m.fc);
 // Planning department decisions: the kinds of request are the section's main checkboxes, in this order.
 const PAR_DECISION_FACET = FACETS.find((fc) => fc.field === "pedido_tipo" && fc.layers.includes(PARECERES));
@@ -3713,7 +3715,9 @@ setFacetValues();
 const facetOk = (layerName, p) => FACETS.every((fc) => !inFacet(fc, layerName, p) || !state.off[fc.field].has(facetVal(p, fc)));
 // Sidebar sections: each source's layers, then its sub-filters, all sorted A-Z.
 const SECTIONS = [
-  { title: "PMOU: urban planning", key: "pmou-urban-planning", url: D.source, layers: (n) => !n.startsWith("transito") && n !== GOPORTO && n !== DOMUS && n !== BASE && n !== BME && n !== DR && n !== STCP && n !== METRO && n !== PARECERES && n !== JFC && n !== JFA && n !== JFB && n !== JFBA && !isJfAssembly(n) && n !== TURISMO && n !== PARTICIPA && n !== LEILOES && n !== CEDENCIAS && n !== DEMOLICOES && n !== ACESSIVEL && n !== PORTOVIVO && n !== ORU && n !== ALOJ && n !== DESAF && !HERITAGE.includes(n) && n !== TRADICAO && n !== MUSEUS && n !== PUBLICO && n !== PORTOPT },
+  { title: "PMOU: urban planning", key: "pmou-urban-planning", url: D.source, layers: (n) => !n.startsWith("transito") && n !== "Estud_proj" && n !== GOPORTO && n !== DOMUS && n !== BASE && n !== BME && n !== DR && n !== STCP && n !== METRO && n !== PARECERES && n !== JFC && n !== JFA && n !== JFB && n !== JFBA && !isJfAssembly(n) && n !== TURISMO && n !== PARTICIPA && n !== LEILOES && n !== CEDENCIAS && n !== DEMOLICOES && n !== ACESSIVEL && n !== PORTOVIVO && n !== ORU && n !== ALOJ && n !== DESAF && !HERITAGE.includes(n) && n !== TRADICAO && n !== MUSEUS && n !== PUBLICO && n !== PORTOPT },
+  // Studies and projects: the city's map and documents, and plans found elsewhere (its Source filter).
+  { title: "CM Porto: studies and projects", key: "studies-and-projects", url: D.source, layers: (n) => n === "Estud_proj" },
   { title: "GO Porto: public works", key: "go-porto", url: "https://goporto.pt/", layers: (n) => n === GOPORTO },
   { title: "CM Porto: traffic restrictions", key: "traffic-restrictions", url: "https://transito.cm-porto.pt/", layers: (n) => n.startsWith("transito") },
   { title: "Domus Social: housing works", key: "domus-social", url: "https://domussocial.pt/bairros-lista", layers: (n) => n === DOMUS },
@@ -3867,7 +3871,8 @@ function mainFacetHtml({ layer, order, fc }) {
   fc.values.sort((a, b) => rank(a) - rank(b)); // before the counts are filled in by index
   return fc.values.map((v, j) => `
   <label class="layer-toggle"><input type="checkbox" class="gp-status" data-field="${fc.field}" value="${esc(v)}"${state.off[fc.field].has(v) ? "" : " checked"}>
-    ${layer === ORU ? iconSw(ORU_STATUS[v] || layerColor(ORU), badgeSvg(DR_PATHS["Reabilitação urbana (ARU/ORU)"]))
+    ${layer === "Estud_proj" ? `<span class="sw" style="background:linear-gradient(135deg, ${STUDY_COLOR} 50%, ${PROJECT_COLOR} 50%)" title="Light yellow: studies · deep yellow: projects"></span>`
+      : layer === ORU ? iconSw(ORU_STATUS[v] || layerColor(ORU), badgeSvg(DR_PATHS["Reabilitação urbana (ARU/ORU)"]))
       : layer === TURISMO && TUR_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${glyphSvg(TUR_PATHS[v])}</span>`
       : layer === LEILOES && LEILAO_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${badgeSvg(LEILAO_PATHS[v])}</span>`
       : layer === PARTICIPA && PARTICIPA_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${layerColor(layer)}">${badgeSvg(PARTICIPA_PATHS[v])}</span>`
@@ -4031,7 +4036,7 @@ function orderSections() {
   for (const g of [...nots.filter((g) => !SECT_LATE.get(key(g))), ...nots.filter((g) => SECT_LATE.get(key(g)))]) box.append(g);
 }
 // Filters shown right under their layer's row instead of with the section's other filters.
-const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], Estud_proj: ["especif_tipo_de_trabalho", "desenho_estudo", "limite_estudo", "fonte_estudo", "ano_estudo"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
+const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
 $("#layers").innerHTML = SECTIONS.map((sec) => {
@@ -4075,9 +4080,9 @@ ${IDL_KINDS.map(([k, t]) => `
 orderSections();
 syncFolds();
 }
-// Folded sections: only their heading shows. Every section starts folded but PMOU's, which is
+// Folded sections: only their heading shows. Every section starts folded but PMOU's and the studies',
 // open at each visit; the others opened since are kept in the browser (a section new to the page starts folded).
-const OPEN = new Set(["pmou-urban-planning"]);
+const OPEN = new Set(["pmou-urban-planning", "studies-and-projects"]);
 try { for (const k of JSON.parse(localStorage.getItem("openSections") || "[]")) OPEN.add(k); } catch { /* none kept */ }
 function syncFolds() {
   for (const b of document.querySelectorAll("#layers .sect .fold")) {
