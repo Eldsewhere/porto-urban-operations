@@ -493,6 +493,28 @@
   .pop .overlap li.sep:hover, .pop .overlap li.more:hover, .pop .overlap li.fold:hover { background: none; }
   .pop .overlap li.fold { display: block; padding: 0; cursor: default; } /* Outside View: folded */
   .pop .overlap .out > summary { font-weight: 600; font-size: 11.5px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+  /* Badges, Overlapping: folded like the layers' sections, a heading in a box; open, heading and rows in one box */
+  .pop .symkey, .pop .overlap { margin: 0 0 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .pop .symkey > summary, .pop .overlap > summary { box-sizing: border-box; min-height: 28px; gap: 8px; padding: 4px 8px; border-radius: 5px; background: color-mix(in srgb, var(--line) 45%, var(--bg2));
+    color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .pop .symkey:hover:not([open]), .pop .overlap:hover:not([open]) { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  .pop .symkey > summary:hover::before, .pop .overlap > summary:hover::before { color: var(--accent); }
+  .pop .symkey > summary::before, .pop .overlap > summary::before { content: "\25BE" !important; flex: none; width: 14px; margin-left: -2px; font-size: 13px; line-height: 1; text-align: center; transition: transform .12s; }
+  .pop .symkey:not([open]) > summary::before, .pop .overlap:not([open]) > summary::before { transform: rotate(-90deg); }
+  .pop .symkey[open] > summary, .pop .overlap[open] > summary { border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; }
+  .pop .symkey > ul, .pop .overlap > ul { margin: 0; padding: 5px 8px; }
+  .pop .symkey summary .k { letter-spacing: normal; text-transform: none; }
+  .pop .overlap > summary .n { margin-left: auto; font-size: 12px; font-weight: 400; letter-spacing: normal; }
+  .pop .pop-chips { margin-bottom: 9px; }
+  .pop .pop-chips .lt { margin-bottom: 4px; }
+  .pop .pop-chips .lt > .badge { margin-right: 2px; }
+  /* last: the text that is in no block, and what the page works out by itself (how long active, deadline, waiting time, first seen) */
+  .pop .pop-foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .pop .pop-foot .lt { margin: 0 0 5px; font-size: 11.5px; line-height: 1.45; }
+  .pop .pop-foot .desc { margin: 0 0 5px; max-width: none; font-size: 11.5px; line-height: 1.45; color: var(--text2); }
+  .pop .pop-foot details { margin: 0 0 5px; font-size: 11.5px; color: var(--muted); }
+  .pop .pop-foot summary { cursor: pointer; }
+  .pop .pop-foot > :last-child { margin-bottom: 0; }
   .pop .overlap .sw { width: 10px; height: 10px; border-radius: 2px; }
   .pop .overlap .d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pop .overlap .s { grid-column: 2 / 4; color: var(--muted); font-size: 11.5px; }
@@ -2424,7 +2446,7 @@ function timelineHtml(layerName, id) {
 function procLinks(layerName, x) {
   if (!x?.links?.length) return "";
   const found = x.links.map(([n, i]) => byKey.get(`${n}:${i}`)).filter(Boolean);
-  const list = (title, items) => !items.length ? "" : `<details class="overlap" open><summary>${title}: ${items.length}</summary><ul>${items.map((e) => {
+  const list = (title, items) => !items.length ? "" : `<details class="overlap" open><summary>${title} <span class="n">${items.length}</span></summary><ul>${items.map((e) => {
     const p = e.f.properties, off = !matches(e);
     const sub = [e.layer.name === BME ? p.processo : [tr(p.desc_oper_urb), tr(p.desc_tipo_uso)].filter(Boolean).join(" · "), e.f.d?.[0] && fmtDate(e.f.d[0]), off && "hidden by the filters"].filter(Boolean).join(" · ");
     return `<li${off ? ' class="off"' : ""} data-layer="${esc(e.layer.name)}" data-id="${esc(e.f.id)}"><span class="sw" style="background:${featColor(e.layer.name, p)}"></span><span><b>${esc(labelOf(p, e.f.id))}</b> · ${esc(e.layer.title)}</span><span class="d"></span>${sub ? `<span class="s">${esc(sub)}</span>` : ""}</li>`;
@@ -2552,8 +2574,9 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
     ${p["Início"] || p["Conclusão"] ? `<div class="lt">Start <b>${esc(p["Início"] || "–")}</b> · Completion <b>${esc(p["Conclusão"] || "–")}</b></div>` : ""}
     ${/^https:\/\//.test(p.url || "") ? srcLine(`On goporto.pt: <a href="${esc(p.url)}" target="_blank" rel="noopener">the work's page</a>`) : ""}
     ${x?.base ? baseOnWork(x.base) : ""}` : "";
-  const rq = requestedBy(layerName, p, x) ? `<div class="lt">${requestedBy(layerName, p, x)}</div>${x?.base ? baseOnWork(x.base, `Likely contract${x.base.outros ? ` (${x.base.outros} other contractor${x.base.outros > 1 ? "s" : ""} on this street)` : ""}`)
-    + `<div class="lt"><i>Matched by the requesting body and the street, signed in the 3 years before the restriction: not confirmed.</i></div>` : ""}` : "";
+  // A traffic restriction's likely contract (who asked for it is in the badges and the fields).
+  const rq = requestedBy(layerName, p, x) ? `${x?.base ? baseOnWork(x.base, `Likely contract${x.base.outros ? ` (${x.base.outros} other contractor${x.base.outros > 1 ? "s" : ""} on this street)` : ""}`)
+    + `<div class="lt"><i>The likely contract is matched by the requesting body and the street, signed in the 3 years before the restriction: not confirmed.</i></div>` : ""}` : "";
   // BASE: where the item is placed, and its tender / contract pages on base.gov.pt.
   const link = (u, t) => /^https:\/\//.test(u || "") ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : "";
   const bw = layerName === BASE && p ? `
@@ -2809,11 +2832,21 @@ function popupHtml(layerName, id, p, extra = "", x = null) {
   // Header: the item's marker (an outline: its colour), its name and, under it, its layer; then the action chips.
   // How it was placed (the whereLines, wherever the layer says them) goes in the address's box.
   const notes = [];
-  const body = `${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}${hz}${studyPdf(layerName, p)}`.replace(/<div class="lt meta where">[\s\S]*?<\/svg><span>([\s\S]*?)<\/span><\/div>/g, (_, n) => { notes.push(n); return ""; });
+  let chips = ""; // the layer's lines that start with a chip (kind, status, date): first, right under the header
+  const body = `${juntaWhere(p, `${gp}${rq}${layerName === DOMUS && x?.base ? baseOnWork(x.base) : ""}${bw}${bm}${dr}${pa}${st}${mt}${jf}${ja}${tu}${al}${pt}${le}${pv}${ce}${he}${td}${mu}${pu}${po}`)}${borderLine(layerName, id)}<!--hz-->${studyPdf(layerName, p)}`.replace(/<div class="lt meta where">[\s\S]*?<\/svg><span>([\s\S]*?)<\/span><\/div>/g, (_, n) => { notes.push(n); return ""; })
+    .replace(/<div class="lt"><span class="badge"[\s\S]*?<\/div>/g, (line) => { chips += line; return ""; })
+    .replace("<!--hz-->", () => hz); // the heritage note starts with a chip too, but is a note: for the footer
+  // Only blocks in the middle: the loose text between them goes in the footer, then what the page works out by itself
+  // (active since, deadline, waiting time, what followed, first seen).
+  const mid = document.createElement("template");
+  mid.innerHTML = `${body}${p?.sem_area ? srcLine(p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}`;
+  let blocks = "", foot = "";
+  for (const n of mid.content.children) n.matches(".det") ? blocks += n.outerHTML : n.textContent.trim() && (foot += n.outerHTML);
+  foot += ageLine(p, layerName) + dueLine(layerName, p) + waitLine(layerName, p, x) + followLine(layerName, p || {}, x) + seenLine(layerName, id);
   return `<div class="pop" data-key="${esc(key)}"><div class="pop-head"><span class="ph-ic">${markerSym(layerName, id, p) || `<span class="ph-sw" style="background:${l ? featColor(layerName, p) : "#999"}"></span>`}</span>
     <div class="ph-txt"><h3>${esc(labelOf(p, id))}</h3><div class="ph-layer">${esc(l ? l.title : layerName)}${layerName === "Estud_proj" && p?.tipo_de_trabalho ? ` · ${esc(tr(p.tipo_de_trabalho))}` : ""}</div></div></div>${acts}
-    ${extra}${lastLine(layerName, id)}${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x, notes)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}${ageLine(p, layerName)}${dueLine(layerName, p)}${waitLine(layerName, p, x)}${followLine(layerName, p || {}, x)}${seenLine(layerName, id)}
-    ${body}${p?.sem_area ? srcLine(p.fonte_plano ? `On SkyscraperCity: <a href="${esc(p.fonte_plano)}" target="_blank" rel="noopener">the post that shared the plan</a> · not among the city's documents` : "Only in the city's documents of studies and projects (munigeo.cm-porto.pt), not on its map") : LAYER_SOURCE(layerName) ? srcLine(LAYER_SOURCE(layerName)) : ""}${detailsHtml(x)}<table>${rows}</table></div>`;
+    ${chips && `<div class="pop-chips">${chips}</div>`}${extra}${lastLine(layerName, id)}${symbolKey(layerName, id, p)}${nearbyHtml(layerName, id)}${addressBox(layerName, p, x, notes)}${timelineHtml(layerName, id)}${procLinks(layerName, x)}
+    ${blocks}<table>${rows}</table>${foot.trim() ? `<div class="pop-foot">${foot}</div>` : ""}</div>`;
 }
 
 // ---------- overlapping items ----------
@@ -2911,7 +2944,7 @@ function nearbyHtml(layerName, id) {
   // Two parts: what the filters show, then, folded, what they hide; up to NEAR_MAX rows in each.
   const shown = items.filter((n) => !n.hidden), hidden = items.filter((n) => n.hidden);
   const rows = (list) => list.slice(0, NEAR_MAX).map(row).join("") + (list.length > NEAR_MAX ? `<li class="more">and ${list.length - NEAR_MAX} more</li>` : "");
-  return `<details class="overlap"><summary>Overlapping: ${items.length}</summary><ul>${
+  return `<details class="overlap"><summary>Overlapping <span class="n">${items.length}</span></summary><ul>${
     shown.length ? `<li class="sep" title="Shown with the current filters">In View: ${shown.length}</li>${rows(shown)}` : ""}${
     hidden.length ? `<li class="fold"><details class="out"><summary title="Hidden by the current filters">Outside View: ${hidden.length}</summary><ul>${rows(hidden)}</ul></details></li>` : ""}</ul></details>`;
 }
