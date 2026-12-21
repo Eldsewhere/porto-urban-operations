@@ -135,6 +135,12 @@
   .toggles .pill:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
   .toggles .pill:has(input:checked), .toggles .pill:has(input:indeterminate) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg2)); }
   .toggles .pill input { width: 12px; height: 12px; }
+  /* Project Drawings (first row of the studies section): the same pill, tinted when on */
+  #drawingsPill { display: flex; justify-content: center; gap: 6px; margin: 4px 0 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--bg2); font-size: 12px; white-space: nowrap; transition: border-color .12s, background .12s; }
+  #drawingsPill:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+  #drawingsPill:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg2)); }
+  #drawingsPill input { width: 12px; height: 12px; }
   #badgeHint { font-size: 12px; }
   #badgeHint:empty { display: none; }
   /* sub-filters for the PMOU layers: operation type and use type */
@@ -700,7 +706,7 @@ const HIDDEN_FIELDS = new Set(["seguiu", "al_rua", "al_hospedes", // lib/followu
   "morada", "rua", "lugar", "codigo_postal", // every layer: in the popup's Address box (addressBox)
   "_uid_", "gdb_geomattr_data", "globalid", "objectid", "contagem_cod_sig", "nome", "descricao", "url",
   "localizacao_estimada", // GO Porto: said in its own line at the top of the popup
-  "pdf", "pdf_paginas", "pdf_mb", "pdf_titulo", "pdf_local", "pdf_mais", "pdf_zip", // studies and projects: the document's link in the popup (studyPdf)
+  "pdf", "pdf_paginas", "pdf_mb", "pdf_titulo", "pdf_local", "pdf_mais", "pdf_zip", "desenho", "desenho_png", // studies and projects: the document's link in the popup (studyPdf)
   "estado_oru", "operacao", "projeto_oru", "entidade_oru", "area_oru", "locais_oru", "acao", "fotos", "data_mapa", "planta_oru", "relatorio_oru", "discussao_oru", "a_mao", // Porto Vivo's rehabilitation operations: said at the top of the popup
   "sem_area", "fonte_plano", "plano_oficial", "estudo_ligado", "texto_ocr", "nota_local", "nota_area", "so_limite", // studies with no area (lib/estudos.js): said in the popup's "Placed" line
   "url_anuncio", "url_contrato", "sitio", "obra_domus", "obra_goporto", "url_goporto", "obra_ref", // BASE: links, the MobT site, the Domus Social or GO Porto work at the top of the popup
@@ -1680,7 +1686,7 @@ const UPCOMING_AT_START = { transito: true, stcp: true, metro: true, leiloes: fa
 // The last update that changed something (lib/site.js): what Last Changes shows. items: "layer:id" -> added or modified.
 const LAST = D.last ?? null;
 const lastOf = (name, id) => LAST?.items[`${name}:${id}`];
-const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 30, recentOnly: true, lastOnly: false, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
+const state = { q: "", freg: "", off: {}, on: new Set(D.layers.map((l) => l.name)), tab: "recent", days: 30, recentOnly: true, lastOnly: false, drawings: false, drawingsStart: false, upcoming: { ...UPCOMING_AT_START }, solo: null, badges: false, hideBadges: false };
 const DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90, 180, 365];
 // Layers that start unticked when the page opens with "Recent Only" on (like the OpenStreetMap
 // ones): their items are mostly undated. Toggling "Recent Only" afterwards leaves them as they are.
@@ -1780,7 +1786,7 @@ function changedBoxes(item) {
   add("lines", Object.entries(constructionLayers).map(([k, c]) => [k, map.hasLayer(c.layer), isOsm(c) && !someDates()]));
   add("stage", CONS_STAGES.map(([v]) => [v, !consStageOff.has(v), v !== "planned"]));
   add("homes", DEVS.flatMap((dv) => IDL_ALL.map((k) => [`${dv.key}-${k}`, !dv.off.has(k), !dv.startOff])));
-  add("view", [["days", state.badges, false], ["hide-badges", state.hideBadges, false]]);
+  add("view", [["days", state.badges, false], ["hide-badges", state.hideBadges, false], ["drawings", state.drawings, false]]);
   return { on, off };
 }
 // A main row's checkbox as ?on= and ?off= name it.
@@ -2572,8 +2578,18 @@ const studyPdf = (layerName, p) => {
     return `<div class="det addr doc">${ICON_DOC}<div><a href="${esc(d.pdf)}" target="_blank" rel="noopener" title="${d.zip ? "Download the document in a ZIP file" : p.fonte_plano ? "Download the document from SkyscraperCity" : "Open the document where it is published"}">${p.fonte_plano || d.zip ? "Download: " : ""}${esc(name)}</a>
     <div class="s">${[d.zip ? "ZIP of PDFs" : "PDF", d.paginas && `${d.paginas} page${d.paginas > 1 ? "s" : ""}`, d.mb && `${d.mb} MB`, p.fonte_plano && "SkyscraperCity"].filter(Boolean).join(" · ")}</div></div>${PDF_LOCAL && d.local
       ? `<button type="button" class="chip pdf-full" data-file="${esc(d.local)}" title="Open the PDF full screen, from the copy on this computer (Esc to leave)">${ICON_FULL}Full screen</button>` : ""}</div>`;
-  }).join("");
+  }).join("") + (PDF_LOCAL && p.desenho ? `<div class="det addr doc">${ICON_DOC}<div>The sheet's drawing, on the map<div class="s">PNG · this computer only</div></div><button type="button" class="chip pdf-draw" data-file="${esc(p.desenho_png || p.pdf_local)}" data-bounds="${esc(JSON.stringify(p.desenho))}">${drawingOn(p.desenho_png || p.pdf_local) ? "Hide drawing" : "Show drawing"}</button></div>` : "");
 };
+// A sheet's drawing laid over the map (local only; the "Project Drawings" switch under the parish filter shows all of them).
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest(".pop .pdf-draw");
+  if (!b) return;
+  const f = b.dataset.file;
+  const set = state.drawings ? DRAW_SKIP : DRAW_MANUAL; // with the switch on, the button hides this one; off, it shows this one
+  set.has(f) ? set.delete(f) : set.add(f);
+  refreshDrawings();
+  b.textContent = drawingOn(f) ? "Hide drawing" : "Show drawing";
+});
 // The source of the layers whose popup says none of its own.
 const LAYER_SOURCE = (n) => PMOU_LAYERS.includes(n) || n === "Estud_proj" ? `On the city's map of urban operations (PMOU): <a href="${esc(D.source)}" target="_blank" rel="noopener">websig.cm-porto.pt</a>`
   : isRestriction(n) ? 'On the city\'s traffic platform: <a href="https://transito.cm-porto.pt/" target="_blank" rel="noopener">transito.cm-porto.pt</a>'
@@ -3278,6 +3294,7 @@ const recentStyle = (f) => { const c = cutoff(); return f.d?.[0] >= c || f.s >= 
 // Whether the date filters let an item through.
 const datePasses = (name, f) => {
   if (state.lastOnly) return !!lastOf(name, f.id);
+  if (state.drawings && name === "Estud_proj") return true; // Project Drawings: the studies that have one, whatever their date; the other checkboxes pick among them
   if (HERITAGE.includes(name) || name === TRADICAO || name === MUSEUS || name === ORU) return true;
   if (upcomingItem(name, f) && (state.upcoming[upcomingKey(name)] || name !== LEILOES)) return state.upcoming[upcomingKey(name)];
   return !state.recentOnly || recentStyle(f);
@@ -4047,6 +4064,8 @@ function orderSections() {
 const ROW_FILTERS = { [PUBLICO]: ["tipo_artigo", "ano_publico"], [PORTOPT]: ["tema_portopt", "ano_portopt"], [CEDENCIAS]: ["pedido_ced", "finalidade_ced", "estado_cedencia"], [DEMOLICOES]: ["demolicao"], [DESAF]: ["fase_desaf"], transito: ["requerente"], transito_part: ["requerente_part"], [PERMITS]: ["prazo_estado"], [APPS]: ["espera"], pip_ativo: ["pip_depois"], [ALOJ]: ["al_na_rua"] }; // "Demolition for" under "Includes demolition"
 const rowFilters = (l) => FACETS.filter((fc) => fc.values.length && fc.layers.includes(l.name) && ROW_FILTERS[l.name]?.includes(fc.field));
 function drawSidebar() {
+// "Project Drawings", the first row of the studies section (shown only from the disk copy, once the older items are in; initDrawings).
+const DRAWINGS_ROW = `<label class="layer-toggle" id="drawingsPill" style="display:none" title="Lay each study's own drawing (its proposed buildings, streets and gardens) over the map, zoomed in, and show only the studies that have one. Untick for all the studies, as outlines and icons. Copies on this computer only."><input type="checkbox" id="drawings"> <b>Project Drawings</b></label>`;
 $("#layers").innerHTML = SECTIONS.map((sec) => {
   const layers = D.layers.filter((l) => sec.layers(l.name)).sort(byTitle);
   if (!layers.length) return "";
@@ -4061,6 +4080,7 @@ $("#layers").innerHTML = SECTIONS.map((sec) => {
   const pk = layers.some((l) => l.name === PARECERES); // planning department decisions: likewise, the kinds of request
   const mf = MAIN_FACETS.filter((m) => layers.some((l) => l.name === m.layer)); // the assembly's documents, the hotels' types
   return `<div class="sect-group">${sectHead(sec.title, sec.url, newest(layers.map((l) => l.fetched)), sec.key, sec.note)}` +
+    `${layers.some((l) => l.name === "Estud_proj") ? DRAWINGS_ROW : ""}` +
     `${layers.filter((l) => l.name !== GOPORTO && l.name !== BASE && l.name !== BME && l.name !== DR && l.name !== STCP && l.name !== METRO && l.name !== PARECERES && !mf.some((m) => m.layer === l.name)).map((l) => layerHtml(l) + rowFilters(l).map(facetHtml).join("")).join("")}${mf.map(mainFacetHtml).join("")}${pk ? (layers.some((l) => l.name !== PARECERES) ? `<div class="row-sep"></div>` : "") + parDecisionHtml() : ""}${gp ? goportoStatusHtml() : ""}${bw ? baseBodyHtml() : ""}${bm ? bmeStageHtml() : ""}${dk ? drKindHtml() : ""}${sk ? stcpReasonHtml() : ""}${layers.some((l) => upcomingKey(l.name) === "transito") ? upcomingHtml("transito") : ""}${sk ? upcomingHtml("stcp") : ""}${mk ? metroProjectHtml() + upcomingHtml("metro") : ""}${layers.some((l) => l.name === LEILOES) ? upcomingHtml("leiloes", "Open or upcoming", "Auctions still taking bids or not yet held: all shown with this ticked, whatever Recent Only says; unticked, they follow Recent Only") : ""}` +
     `${facets.filter((fc) => !(gp && GP_MAIN_FACETS.includes(fc)) && !(bw && fc === BASE_BODY_FACET) && !(bm && (fc === BME_STAGE_FACET || fc === BME_TYPE_FACET)) && !(dk && fc === DR_KIND_FACET) && !(sk && fc === STCP_REASON_FACET) && !(mk && fc === METRO_PROJECT_FACET) && !(pk && fc === PAR_DECISION_FACET) && !mf.some((m) => m.fc === fc) && !layers.some((l) => rowFilters(l).includes(fc))).map(facetHtml).join("")}${gp ? offMapSlot(GOPORTO) : ""}` +
     `${bw ? offMapSlot(BASE) : ""}${bm ? offMapSlot(BME) : ""}${dk ? offMapSlot(DR) : ""}${sk ? offMapSlot(STCP) : ""}${mk ? offMapSlot(METRO) : ""}${pk ? offMapSlot(PARECERES) : ""}${layers.some((l) => l.name === "Estud_proj") ? offMapSlot("Estud_proj") : ""}</div>`;
@@ -4288,6 +4308,7 @@ $("#layers").addEventListener("click", (ev) => {
 // passes every other filter (so unticked values and layers keep their numbers).
 const failedFacets = (e) => FACETS.filter((fc) => inFacet(fc, e.layer.name, e.f.properties) && state.off[fc.field].has(facetVal(e.f.properties, fc)));
 const passesOthers = (e) => (!state.solo || sectOf(e.layer.name) === state.solo)
+  && drawingOk(e)
   && (!state.freg || e.parish === state.freg)
   && (!state.q || e.search.includes(state.q))
   && datePasses(e.layer.name, e.f)
@@ -4334,6 +4355,7 @@ function matchProps(layerName, p) {
   return true;
 }
 const matches = (e, anyDate = false) => state.on.has(e.layer.name)
+  && drawingOk(e)
   && (!state.solo || sectOf(e.layer.name) === state.solo)
   && (!state.freg || e.parish === state.freg)
   && facetOk(e.layer.name, e.f.properties)
@@ -4462,6 +4484,7 @@ function drawLastGone() {
     });
   }
 }
+var drawingsHook; // set once the drawings are set up (a var: applyFilters may run before)
 function applyFilters() {
   const shown = [];
   for (const g of Object.values(groups)) g.clearLayers();
@@ -4479,6 +4502,7 @@ function applyFilters() {
     if (el) el.textContent = entries.filter((e) => upcomingKey(e.layer.name) === k && upcomingItem(e.layer.name, e.f) && matches(e, true)).length.toLocaleString();
   }
   updateOffMap();
+  if (drawingsHook) drawingsHook(); // the drawings follow the checkboxes
   filterConstruction();
   filterDevelopments();
   for (const l of D.layers) { // GO Porto has no row of its own (its statuses have the counts)
@@ -4835,6 +4859,71 @@ $("#hideBadges").addEventListener("change", (ev) => {
   syncUrl();
   updateWorkLabels();
 });
+// "Project Drawings": the PNG of each study's sheet (cache/estudos-pdf-extra/<pdf_local>.png, made from its PDF and placed by its own transform),
+// over the map from zoom 14, for the ones in view. Off: the old way, the outlines and icons alone. Only where the PDFs are on disk.
+let DRAW_ITEMS = [];
+const DRAW_SKIP = new Set(), DRAW_MANUAL = new Set(), DRAW_SHOWN = new Map();
+// With the switch on, only the studies that have a drawing.
+const drawingOk = (e) => !state.drawings || e.layer.name !== "Estud_proj" || !!e.f.properties?.desenho;
+const drawingOn = (f) => state.drawings ? !DRAW_SKIP.has(f) : DRAW_MANUAL.has(f);
+function refreshDrawings() {
+  const view = map.getBounds(), near = map.getZoom() >= 14 && state.on.has("Estud_proj");
+  for (const d of DRAW_ITEMS) {
+    const e = state.drawings ? byKey.get(`Estud_proj:${d.id}`) : null; // with the switch on, a drawing shows while its study passes the checkboxes
+    const want = near && drawingOn(d.file) && (!state.drawings || (e && matches(e))) && view.intersects(L.latLngBounds(d.bounds)), have = DRAW_SHOWN.get(d.file);
+    if (want && !have) DRAW_SHOWN.set(d.file, (() => {
+      const ov = L.imageOverlay(`../cache/estudos-pdf-extra/${d.file}.png`, d.bounds, { opacity: 0.85, interactive: true, zIndex: 450 + (d.rank || 0) }).addTo(map);
+      // a click on the drawing opens the study's popup, as a click on its outline does
+      ov.on("click", (ev) => {
+        const e = byKey.get(`Estud_proj:${d.id}`); if (!e) return;
+        L.DomEvent.stopPropagation(ev);
+        if (e.lf._map) e.lf.openPopup(ev.latlng); // its outline is on the map
+        else L.popup({ maxWidth: 360 }).setLatLng(ev.latlng).setContent(popupHtml("Estud_proj", d.id, e.f.properties, "", e.f.x)).openOn(map); // filtered out of the map (e.g. older than Recent Only): the popup alone
+      });
+      return ov;
+    })());
+    else if (want && have) have.setZIndex(450 + (d.rank || 0)); // the order changes as more studies come in
+    else if (!want && have) { have.remove(); DRAW_SHOWN.delete(d.file); }
+  }
+}
+// The studies with a drawing are in the early and the older items (data-later.js): the list is made again as they come in, the switch set up once.
+drawingsHook = refreshDrawings;
+let drawingsReady = false;
+function initDrawings() {
+  if (!PDF_LOCAL) return;
+  const items = (D.features.Estud_proj || []).filter((f) => f.properties?.desenho && (f.properties.desenho_png || f.properties.pdf_local)).map((f) => ({ id: f.id, file: f.properties.desenho_png || f.properties.pdf_local, bounds: f.properties.desenho, date: String(f.properties.data_do_documento || "") }));
+  if (!items.length) return;
+  // where drawings overlap, the city's own studies lie on top of the plans, the smaller one on top (a small project is not hidden by a large plan); the more recent document on top of one of the same size
+  const area = (d) => Math.abs((d.bounds[1][0] - d.bounds[0][0]) * (d.bounds[1][1] - d.bounds[0][1]));
+  // the PDM sheets lie below the other plans, and those below the city's own studies (a study's sheet can have a large frame round a small drawing)
+  const tier = (d) => String(d.id).startsWith("plan-pdm2020") ? 0 : String(d.id).startsWith("plan-") ? 1 : 2;
+  items.slice().sort((x, y) => tier(x) - tier(y) || area(y) - area(x) || (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)).forEach((d, i) => { d.rank = i; });
+  const more = items.length !== DRAW_ITEMS.length;
+  DRAW_ITEMS = items;
+  if (!drawingsReady) {
+    drawingsReady = true;
+    let on = false;
+    try { on = localStorage.getItem("drawings") === "1"; } catch { /* no storage: off */ }
+    state.drawings = boxIn("view", "drawings", on); state.drawingsStart = true;
+    if (state.drawings) setTimeout(applyFilters, 0); // not now: the page may still be starting
+    // the checkbox is rebuilt with the layer list: one listener on the page, the row set again on each call
+    document.addEventListener("change", (ev) => {
+      if (ev.target.id !== "drawings") return setTimeout(refreshDrawings, 60); // a layer ticked or unticked
+      state.drawings = ev.target.checked; DRAW_SKIP.clear(); DRAW_MANUAL.clear();
+      try { localStorage.setItem("drawings", state.drawings ? "1" : "0"); } catch { /* not remembered */ }
+      syncUrl(); refreshDrawings(); applyFilters();
+    });
+    map.on("moveend zoomend", refreshDrawings);
+  }
+  const row = $("#drawingsPill");
+  if (row && row.style.display) { row.style.display = ""; $("#drawings").checked = state.drawings; }
+  if (more) { refreshDrawings(); if (state.drawings) setTimeout(applyFilters, 0); } // more studies with a drawing came in
+}
+initDrawings();
+{ // until the older items are in (a minute at most)
+  let tries = 0;
+  const wait = setInterval(() => { initDrawings(); if (!PDF_LOCAL || ++tries > 60) clearInterval(wait); }, 1000);
+}
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { state.tab = b.dataset.tab; render(); }));
 
 // ---------- focus ----------
