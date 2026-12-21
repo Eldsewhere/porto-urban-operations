@@ -951,7 +951,7 @@ const DRAWING_ORDER = ["Shows the proposed changes", "Study in the making"];
 const studyDrawing = (p) => p.so_limite ? DRAWING_ORDER[1] : p.pdf || p.sem_area ? DRAWING_ORDER[0] : undefined;
 // Where a study's PDF is (the Source filter), named after its site: the page that has it (plano_oficial),
 // else the PDF's own; plans shared on a forum are SkyscraperCity's. A site not named here shows its address.
-const STUDY_SITES = { "munigeo.cm-porto.pt": "PMOU Munigeo", "portaldomunicipe.cm-porto.pt": "Portal do Munícipe & PCGT", "pcgt.dgterritorio.gov.pt": "Portal do Munícipe & PCGT", "participa.pt": "Participa" };
+const STUDY_SITES = { "munigeo.cm-porto.pt": "PMOU Munigeo", "portaldomunicipe.cm-porto.pt": "Portal do Munícipe & PCGT", "pcgt.dgterritorio.gov.pt": "Portal do Munícipe & PCGT", "participa.pt": "Participa", "pdm.cm-porto.pt": "PDM Porto" };
 const STUDY_SOURCES = [...new Set(Object.values(STUDY_SITES)), "SkyscraperCity", "No PDF"];
 const studySource = (p) => {
   if (p.fonte_plano && !p.plano_oficial) return "SkyscraperCity";
