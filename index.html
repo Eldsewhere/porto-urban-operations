@@ -793,7 +793,7 @@ const TRADICAO = "tradicao";
 const TRADICAO_PAGE = "https://atividadeseconomicas.cm-porto.pt/comercio/porto-de-tradicao";
 // Museums (OpenStreetMap, the city's network on museudoporto.pt): likewise a reference layer; closed ones faded.
 const MUSEUS = "museus";
-const ANTE = "antecedentes"; // the earlier permits: about 10,000 points, start unticked
+const ANTE = "antecedentes"; // the valid earlier permits (about 10,000 points; the Year filter starts on the last 2 years)
 const MUSEUS_PAGE = "https://museudoporto.pt/";
 // Público's local news from Porto: headline, date and link only (see lib/publico.js), placed by the
 // street the headline and lead name most.
@@ -1320,7 +1320,7 @@ const LAYER_EN = {
   oper_curso: "Operations in progress",
   obras_emcurso: "Building permits in progress",
   loteam_curso: "Subdivision permits in progress",
-  antecedentes: "Earlier permits (valid precedents)",
+  antecedentes: "Valid Earlier Permits",
   Estud_proj: "Studies and projects",
   goporto: "GO Porto: works",
   transito: "Traffic restrictions: public works",
@@ -1734,8 +1734,8 @@ function boxIn(group, value, start) {
 const someDates = () => state.recentOnly || state.lastOnly; // not every date
 if (someDates()) for (const n of OFF_WHEN_RECENT) state.on.delete(n);
 // Layers that always start unticked, unless the page opens on one of their items: the Alojamento Local
-// licences (about 10,000) and the earlier permits (about 10,000).
-const OFF_AT_START = [ALOJ, ANTE];
+// licences (about 10,000).
+const OFF_AT_START = [ALOJ];
 for (const n of OFF_AT_START) if (!(URL_IN.get("item") || "").startsWith(`${n}-`)) state.on.delete(n);
 // The studies have no layer row (their sources are the checkboxes), so an address cannot switch their layer off.
 for (const l of D.layers) l.name === "Estud_proj" || boxIn("layer", l.name, state.on.has(l.name)) ? state.on.add(l.name) : state.on.delete(l.name);
