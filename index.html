@@ -793,6 +793,7 @@ const TRADICAO = "tradicao";
 const TRADICAO_PAGE = "https://atividadeseconomicas.cm-porto.pt/comercio/porto-de-tradicao";
 // Museums (OpenStreetMap, the city's network on museudoporto.pt): likewise a reference layer; closed ones faded.
 const MUSEUS = "museus";
+const ANTE = "antecedentes"; // the earlier permits: about 10,000 points, start unticked
 const MUSEUS_PAGE = "https://museudoporto.pt/";
 // Público's local news from Porto: headline, date and link only (see lib/publico.js), placed by the
 // street the headline and lead name most.
@@ -835,7 +836,7 @@ const CONTRACT_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidde
 // a status, a city body, a stage, a kind...), made from its English name's initials, clashes
 // resolved by more letters; none for a layer with a single row. The Juntas: their parish's letters.
 const BADGE_FIELD = { [GOPORTO]: "estado", [BASE]: "entidade", [BME]: "fase", [DR]: "tema", [STCP]: "motivo", [METRO]: "projeto",
-  [PARECERES]: "pedido_tipo", [TURISMO]: "tipologia", [PARTICIPA]: "estado", [LEILOES]: "origem", [DEMOLICOES]: "demolicao", transito: "requerente", transito_part: "requerente", obras_emcurso: "desc_tipo_uso", oper_curso: "desc_tipo_uso", pip_ativo: "desc_tipo_uso", Estud_proj: "especif_tipo_de_trabalho" };
+  [PARECERES]: "pedido_tipo", [TURISMO]: "tipologia", [PARTICIPA]: "estado", [LEILOES]: "origem", [DEMOLICOES]: "demolicao", transito: "requerente", transito_part: "requerente", obras_emcurso: "desc_tipo_uso", oper_curso: "desc_tipo_uso", pip_ativo: "desc_tipo_uso", antecedentes: "desc_tipo_uso", Estud_proj: "especif_tipo_de_trabalho" };
 const BADGE_SET = { "Linha Rosa": "Ro", "Linha Rubi": "Ru", "Metrobus": "MB", "Em análise": "CA", "Venda judicial": "Ct", "Câmara do Porto": "CM",
   "Construção nova": "NB", "Demolição": "D",
   "Águas do Porto": "AP", "GOP": "GO", "DomusSocial": "DS", "DMGMT": "DM", "Outro serviço municipal": "OM", "Outra entidade pública": "OP", "EDP": "EDP", "Portgás": "PG",
@@ -1220,6 +1221,11 @@ const SHOP_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="t
 const tradIcon = (p) => L.divIcon({ className: `bmew${p.estado_loja === "Encerrado" ? " closed" : ""}${p.local === "rua" || p.local === "lugar" ? " est" : ""}`,
   iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
   html: `<span style="background:${layerColor(TRADICAO)}">${SHOP_SVG}${p.estado_loja === "Encerrado" ? `<b class="ic-out" title="Closed: the city's list marks it closed" style="--c:#b91c1c">${PAR_CROSS}</b>` : ""}</span>` });
+// Earlier permits: a clock running back (history) on the layer's grey disc, with the operation and use badges of the PIPs.
+const ANTE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'
+  + '<path d="M4.2 12a8 8 0 1 0 2.5-5.8" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M2.5 3v6.5H9z" fill="#fff"/><path d="M12 7.5V12l3 2" fill="none" stroke="#fff" stroke-width="2.2"/></svg>';
+const anteIcon = (p) => L.divIcon({ className: "bmew", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10],
+  html: `<span style="background:${layerColor(ANTE)}">${ANTE_SVG}${operBadge(p.desc_oper_urb)}${useBadge(ANTE, p.desc_tipo_uso)}</span>` });
 // Museums: a columned front on the layer's disc; faded with a cross while closed.
 const MUSEU_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'
   + '<path d="M12 2.5L2.5 8v2h19V8z" fill="#fff"/><path d="M5.8 11.5v6M12 11.5v6M18.2 11.5v6" stroke="#fff" stroke-width="2.6"/><path d="M2.5 18.5h19v2.8h-19z" fill="#fff"/></svg>';
@@ -1283,7 +1289,7 @@ const planIcon = (p) => L.divIcon({ className: `bmew${p.local === "rua" || p.loc
 const iconSw = (color, glyph, extra = "") => `<span class="sw icon-sw${extra}" style="background:${color}">${glyph}</span>`;
 const layerGlyph = (n) => n === PIP ? INFO_SVG : n === DOMUS ? BLOCK_SVG : n === STCP ? BUS_SVG : n === METRO ? "M" : n === BME ? NOTICE_SVG
   : n === DR ? SEAL_SVG : n === PARECERES ? PAR_TICK : isJfNews(n) ? NEWS_SVG : isJfAssembly(n) ? SPEECH_SVG + jfBadge(n) : n === TURISMO ? BED_SVG
-  : n === PARTICIPA ? MEGA_SVG : n === LEILOES ? GAVEL_SVG : n === CEDENCIAS ? PLOT_SVG : n === DEMOLICOES ? DEMO_SVG : n === ACESSIVEL ? AFF_SVG : n === DESAF ? DESAF_SVG : n === PORTOVIVO ? PV_SVG : n === ALOJ ? AL_SVG : n === TRADICAO ? SHOP_SVG : n === MUSEUS ? MUSEU_SVG : n === PUBLICO || n === PORTOPT ? NEWS_SVG + newsBadge(n) : null;
+  : n === PARTICIPA ? MEGA_SVG : n === LEILOES ? GAVEL_SVG : n === CEDENCIAS ? PLOT_SVG : n === DEMOLICOES ? DEMO_SVG : n === ACESSIVEL ? AFF_SVG : n === DESAF ? DESAF_SVG : n === PORTOVIVO ? PV_SVG : n === ALOJ ? AL_SVG : n === TRADICAO ? SHOP_SVG : n === MUSEUS ? MUSEU_SVG : n === ANTE ? ANTE_SVG : n === PUBLICO || n === PORTOPT ? NEWS_SVG + newsBadge(n) : null;
 const shovelIcon = (p) => L.divIcon({
   className: p.localizacao_estimada ? "shovel est" : "shovel", iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -10], // as the house and € markers
   html: `<span style="background:${gpColor(p.estado)}">${SHOVEL_SVG}${pBadge(GOPORTO, p)}</span>`,
@@ -1314,6 +1320,7 @@ const LAYER_EN = {
   oper_curso: "Operations in progress",
   obras_emcurso: "Building permits in progress",
   loteam_curso: "Subdivision permits in progress",
+  antecedentes: "Earlier permits (valid precedents)",
   Estud_proj: "Studies and projects",
   goporto: "GO Porto: works",
   transito: "Traffic restrictions: public works",
@@ -1727,8 +1734,8 @@ function boxIn(group, value, start) {
 const someDates = () => state.recentOnly || state.lastOnly; // not every date
 if (someDates()) for (const n of OFF_WHEN_RECENT) state.on.delete(n);
 // Layers that always start unticked, unless the page opens on one of their items: the Alojamento Local
-// licences (about 10,000).
-const OFF_AT_START = [ALOJ];
+// licences (about 10,000) and the earlier permits (about 10,000).
+const OFF_AT_START = [ALOJ, ANTE];
 for (const n of OFF_AT_START) if (!(URL_IN.get("item") || "").startsWith(`${n}-`)) state.on.delete(n);
 // The studies have no layer row (their sources are the checkboxes), so an address cannot switch their layer off.
 for (const l of D.layers) l.name === "Estud_proj" || boxIn("layer", l.name, state.on.has(l.name)) ? state.on.add(l.name) : state.on.delete(l.name);
@@ -2414,7 +2421,7 @@ function detailsHtml(x) {
 // the earlier permits on the plot. Alojamento Local licences are one line: a building has many.
 const byDoor = new Map(); // door id -> entries (addEntries)
 const TL_SHOWN = 6;
-const TL_WHAT = { oper_curso: "Application entered", obras_emcurso: "Building permit issued", loteam_curso: "Subdivision permit issued", pip_ativo: "Prior information approved" };
+const TL_WHAT = { oper_curso: "Application entered", obras_emcurso: "Building permit issued", loteam_curso: "Subdivision permit issued", antecedentes: "Permit issued", pip_ativo: "Prior information approved" };
 function timelineOf(layerName, id) {
   const me = byKey.get(`${layerName}:${id}`);
   if (!me) return [];
@@ -3404,6 +3411,8 @@ const layerMarker = (layer, f, ll) => layer.name === GOPORTO
     ? L.marker(ll, { pane: "bmew", icon: publicoIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === TRADICAO
     ? L.marker(ll, { pane: "bmew", icon: tradIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
+    : layer.name === ANTE
+    ? L.marker(ll, { pane: "bmew", icon: anteIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === MUSEUS
     ? L.marker(ll, { pane: "bmew", icon: museuIcon(f.properties), title: hoverTitle(layer.name, f), riseOnHover: true })
     : layer.name === "Estud_proj" && f.properties?.sem_area
@@ -3570,7 +3579,7 @@ function addParishes(list) {
 addParishes(entries);
 // Sub-filters on one field of some layers. An item passes when its layer is not
 // one of the facet's layers, it lacks the field, or its value is still ticked.
-const PMOU_LAYERS = ["pip_ativo", "oper_curso", "obras_emcurso", "loteam_curso"];
+const PMOU_LAYERS = ["pip_ativo", "oper_curso", "obras_emcurso", "loteam_curso", "antecedentes"];
 const FACETS = [
   { field: "conclusao_gp", title: "GO Porto works deadline", layers: [BASE], order: DUE_ORDER, value: (p) => gpDue(p).state, has: (p) => !!gpDue(p),
     tip: "Works on goporto.pt with a planned completion date; other contracts are not affected", icon: (v) => `<span class="wait-b due-b">${dueB(v, v, BASE)}</span>` },
@@ -3602,7 +3611,9 @@ const FACETS = [
   { field: "desc_oper_urb", title: "Operation type", layers: PMOU_LAYERS, icon: (v) => OPER_PATHS[v] ? `<span class="sw icon-sw use-sw" style="background:${OPER_COLOR}">${operSvg(v)}</span>`
       : operBadge(v) ? `<span class="sw icon-sw" style="background:${OPER_COLOR}">${operBadge(v)}</span>` : "" },
   { field: "desc_tipo_uso", title: "Use type", layers: PMOU_LAYERS, icon: (v) => { if (USE_PATHS[v]) return `<span class="sw icon-sw use-sw" style="background:${layerColor("obras_emcurso")}">${useSvg(v)}</span>`;
-      const l = ["obras_emcurso", "oper_curso", "pip_ativo"].find((n) => badge(n, v)); return l ? `<span class="sw icon-sw" style="background:${layerColor(l)}">${badge(l, v)}</span>` : ""; } },
+      const l = ["obras_emcurso", "oper_curso", "pip_ativo", ANTE].find((n) => badge(n, v)); return l ? `<span class="sw icon-sw" style="background:${layerColor(l)}">${badge(l, v)}</span>` : ""; } },
+  { field: "ano_antecedente", title: "Year", layers: [ANTE], value: (p) => String(p.data_emissao || "").slice(0, 4), has: (p) => !!p.data_emissao,
+    tip: "Year the permit was issued" },
   { field: "estado", title: "Status", layers: [GOPORTO] },
   { field: "categoria", title: "Category", layers: [GOPORTO] },
   { field: "tipo", title: "Restriction type", layers: ["transito", "transito_part"] },
@@ -3717,14 +3728,14 @@ const facetValues = (fc) => {
 // - planning department decisions (about 13,000 items, all months old): every kind of request;
 // - heritage, the classified buildings: every grade; the historic shops (Porto de Tradição): open and closed; the museums: every theme;
 // - Porto Vivo's rehabilitation operations: every status;
-// - the Year filters: years 3 or more back (the viewer's year); not the studies', all ticked;
+// - the Year filters: years 3 or more back (the viewer's year; 2 or more for the earlier permits); not the studies', all ticked;
 // - the studies whose PDF only outlines the area (the Current & Future filter).
 const OLD_YEAR = new Date().getFullYear() - 3;
 const openedOn = (layers) => layers.some((n) => (URL_IN.get("item") || "").startsWith(`${n}-`));
 const startsOff = (fc, v, opened = openedOn(fc.layers)) => !opened && ((fc === PAR_DECISION_FACET)
   || MAIN_FACETS.some((m) => (m.layer === PATRI || m.layer === TRADICAO || m.layer === MUSEUS || m.layer === ORU) && m.fc === fc)
   || (fc.field === "desenho_estudo" && v === DRAWING_ORDER[1])
-  || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= OLD_YEAR));
+  || (fc.title.startsWith("Year") && fc.field !== "ano_estudo" && /^\d{4}$/.test(v) && +v <= (fc.field === "ano_antecedente" ? OLD_YEAR + 1 : OLD_YEAR)));
 // Each filter's values; those new since the last call (the older items) get the start rules.
 function setFacetValues() {
   for (const fc of FACETS) {
